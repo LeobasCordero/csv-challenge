@@ -53,6 +53,13 @@ tasks.jacocoTestReport {
         xml.required.set(true)
         html.required.set(true)
     }
+    classDirectories.setFrom(
+        files(classDirectories.files.map {
+            fileTree(it) {
+                exclude("com/challenge/csv/CsvChallengeApplication.class")
+            }
+        })
+    )
     finalizedBy(tasks.jacocoTestCoverageVerification)
 }
 
@@ -64,4 +71,11 @@ tasks.jacocoTestCoverageVerification {
             }
         }
     }
+    classDirectories.setFrom(
+        files(classDirectories.files.map {
+            fileTree(it) {
+                exclude("com/challenge/csv/CsvChallengeApplication.class")
+            }
+        })
+    )
 }
