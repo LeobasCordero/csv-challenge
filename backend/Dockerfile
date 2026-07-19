@@ -2,11 +2,14 @@
 FROM eclipse-temurin:21-jdk-alpine AS builder
 WORKDIR /app
 
-# Copy gradle wrapper and configuration files
+# Copy gradle wrapper and configuration files for dependency caching
 COPY gradlew .
 COPY gradle gradle
 COPY build.gradle.kts .
 COPY settings.gradle.kts .
+
+# Make gradlew executable & pre-download dependencies
+RUN chmod +x gradlew && ./gradlew dependencies --no-daemon
 
 # Copy source code
 COPY src src
