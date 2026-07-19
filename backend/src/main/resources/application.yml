@@ -1,0 +1,42 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: csv-challenge-backend
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/csv_challenge_db
+    username: postgres_user
+    password: postgres_password
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    enabled: true
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: csv-processor-group
+      auto-offset-reset: earliest
+
+app:
+  storage:
+    temp-dir: .temp_storage
+    logs-dir: .temp_storage/logs
+  cors:
+    allowed-origins: "http://localhost:5173,http://localhost:3000"

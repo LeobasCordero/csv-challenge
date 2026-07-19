@@ -1,0 +1,243 @@
+openapi: 3.0.3
+info:
+  title: Multithreaded CSV/TXT Engine API Specification
+  description: SDD API contract for 5 processing strategies, dataset generator, deduplication, log streaming, and AI Q&A bot.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local Spring Boot Backend Server
+
+paths:
+  /generator/generate:
+    post:
+      summary: Trigger multithreaded CSV/TXT dataset generation
+      operationId: generateDataset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerationRequest'
+      responses:
+        '202':
+          description: Generation job accepted and started in background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobResponse'
+
+  /processing/execute:
+    post:
+      summary: Execute ingestion processing strategy
+      operationId: executeStrategy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StrategyExecutionRequest'
+      responses:
+        '202':
+          description: Processing strategy execution started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobResponse'
+
+  /processing/control/{jobId}:
+    post:
+      summary: Send job control command (PAUSE, RESUME, CANCEL)
+      operationId: controlJob
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobControlRequest'
+      responses:
+        '200':
+          description: Control command processed successfully
+
+  /deduplication/clean:
+    post:
+      summary: Execute standalone CSV/TXT deduplication and export ID DESC sorted file
+      operationId: cleanFile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeduplicationRequest'
+      responses:
+        '202':
+          description: Deduplication job accepted
+
+  /records:
+    get:
+      summary: Query PostgreSQL records with pagination and filters
+      operationId: getRecords
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paginated records result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRecordsResponse'
+
+  /history:
+    get:
+      summary: Retrieve execution history log
+      operationId: getExecutionHistory
+      responses:
+        '200':
+          description: List of execution history records
+
+  /ai/chat:
+    post:
+      summary: Submit domain Q&A query to AI Bot
+      operationId: chatWithAiBot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiChatRequest'
+      responses:
+        '200':
+          description: AI Bot response
+
+components:
+  schemas:
+    GenerationRequest:
+      type: object
+      required:
+        - targetSizeMb
+        - invalidRecordPercentage
+        - fileFormat
+      properties:
+        targetSizeMb:
+          type: integer
+          example: 1024
+        invalidRecordPercentage:
+          type: number
+          example: 5.0
+        fileFormat:
+          type: string
+          enum: [CSV, TXT]
+
+    StrategyExecutionRequest:
+      type: object
+      required:
+        - strategy
+        - fileName
+      properties:
+        strategy:
+          type: string
+          enum: [STRATEGY_1_PG_COPY, STRATEGY_2_VIRTUAL_THREADS, STRATEGY_3_REDPANDA, STRATEGY_4_UNIX_SHELL, STRATEGY_5_DUCKDB]
+        fileName:
+          type: string
+
+    JobControlRequest:
+      type: object
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum: [PAUSE, RESUME, CANCEL]
+
+    DeduplicationRequest:
+      type: object
+      required:
+        - fileName
+      properties:
+        fileName:
+          type: string
+
+    JobResponse:
+      type: object
+      properties:
+        jobId:
+          type: string
+        status:
+          type: string
+        message:
+          type: string
+
+    PaginatedRecordsResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecordDto'
+        totalElements:
+          type: integer
+        totalPages:
+          type: integer
+        pageNumber:
+          type: integer
+
+    RecordDto:
+      type: object
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+        firstName:
+          type: string
+        fatherLastName:
+          type: string
+        motherLastName:
+          type: string
+        email:
+          type: string
+        age:
+          type: integer
+        gender:
+          type: string
+        phoneNumber:
+          type: string
+        countryCode:
+          type: string
+        city:
+          type: string
+        taxId:
+          type: string
+        accountBalance:
+          type: number
+        status:
+          type: string
+        createdAt:
+          type: string
+
+    AiChatRequest:
+      type: object
+      required:
+        - prompt
+      properties:
+        prompt:
+          type: string
