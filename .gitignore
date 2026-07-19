@@ -41,12 +41,11 @@ pnpm-debug.log*
 .eslintcache
 .cache/
 
-# Local environment files
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+# Local Storage & Temp Directories
+.temp_storage/*
+!.temp_storage/.gitkeep
+.temp_storage/logs/*
+!.temp_storage/logs/.gitkeep
 
 # IDE files
 .idea/

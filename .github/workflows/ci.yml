@@ -1,0 +1,61 @@
+name: Continuous Integration Pipeline
+
+on:
+  push:
+    branches: [ main, 'feat/**' ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: csv_challenge_db
+          POSTGRES_USER: postgres_user
+          POSTGRES_PASSWORD: postgres_password
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Checkout Codebase
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21 Toolchain
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Node.js 20 Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Purge Local Project Logs
+        run: |
+          mkdir -p .temp_storage/logs
+          rm -rf .temp_storage/logs/*
+          touch .temp_storage/logs/.gitkeep
+
+      - name: Build and Test Backend (Gradle + JaCoCo Audit)
+        working-directory: ./backend
+        run: |
+          chmod +x gradlew
+          ./gradlew test jacocoTestReport --no-daemon
+
+      - name: Verify Frontend TypeScript and Tests
+        working-directory: ./frontend
+        run: |
+          npm ci
+          npm run test
+          npm run build
