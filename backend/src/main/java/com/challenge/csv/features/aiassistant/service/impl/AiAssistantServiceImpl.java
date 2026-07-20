@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
 public class AiAssistantServiceImpl implements AiAssistantService, AiAssistantInterface {
 
     private static final Logger log = LoggerFactory.getLogger(AiAssistantServiceImpl.class);
-    private static final Pattern NAME_QUERY_PATTERN = Pattern.compile("(?:nombre|name|usuario|user)\\s+(?:de\\s+)?([A-Za-z]+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NAME_QUERY_PATTERN = Pattern.compile("(?:nombre|name|usuario|user)\\s+(?:de\\s+)?([A-Za-z0-9_-]+)", Pattern.CASE_INSENSITIVE);
 
     private final HistoryService historyService;
     private final DpoLoggerService dpoLoggerService;
@@ -49,9 +49,11 @@ public class AiAssistantServiceImpl implements AiAssistantService, AiAssistantIn
 
     @Override
     public AiQueryResponse processQuery(AiQueryRequest request) {
-        String prompt = request.getPrompt();
+        String rawPrompt = request.getPrompt();
+        String sanitizedPrompt = sanitizePromptInput(rawPrompt);
+
         LanguageEnum lang = (request.getLanguage() != null) ? request.getLanguage() : LanguageEnum.EN;
-        boolean isSpanish = lang == LanguageEnum.ES || prompt.toLowerCase().contains("cuál") || prompt.toLowerCase().contains("estrat") || prompt.toLowerCase().contains("cuanto") || prompt.toLowerCase().contains("nombre");
+        boolean isSpanish = lang == LanguageEnum.ES || sanitizedPrompt.toLowerCase().contains("cuál") || sanitizedPrompt.toLowerCase().contains("estrat") || sanitizedPrompt.toLowerCase().contains("cuanto") || sanitizedPrompt.toLowerCase().contains("nombre");
 
         List<ExecutionHistoryDto> history = historyService.getAllHistory();
         int historySize = history.size();
@@ -60,7 +62,7 @@ public class AiAssistantServiceImpl implements AiAssistantService, AiAssistantIn
         String rejected;
 
         // Check if query is asking for a specific user name (e.g. "Pedro")
-        Matcher matcher = NAME_QUERY_PATTERN.matcher(prompt);
+        Matcher matcher = NAME_QUERY_PATTERN.matcher(sanitizedPrompt);
         if (matcher.find()) {
             String searchedName = matcher.group(1);
             long nameCount = countRecordsByName(searchedName);
@@ -82,7 +84,7 @@ public class AiAssistantServiceImpl implements AiAssistantService, AiAssistantIn
             }
         }
 
-        dpoLoggerService.logDpoPair(prompt, chosen, rejected);
+        dpoLoggerService.logDpoPair(sanitizedPrompt, chosen, rejected);
 
         List<String> suggestions = isSpanish
                 ? List.of("¿Cuántos usuarios con el nombre Pedro se han procesado?", "¿Cuál es la estrategia más rápida?", "¿Cuántas ejecuciones se han registrado?")
@@ -91,10 +93,31 @@ public class AiAssistantServiceImpl implements AiAssistantService, AiAssistantIn
         return new AiQueryResponse(chosen, 0.95, suggestions, LocalDateTime.now());
     }
 
-    private long countRecordsByName(String name) {
+    private String sanitizePromptInput(String input) {
+        if (input == null) {
+            return "";
+        }
+        // Truncate length to 500 chars max and strip control/null characters to prevent prompt injection payload abuses
+        String trimmed = input.trim();
+        if (trimmed.length() > 500) {
+            trimmed = trimmed.substring(0, 500);
+        }
+        return trimmed.replaceAll("[\\r\\n\\t\\u0000-\\u001F]", " ");
+    }
+
+    private long countRecordsByName(String rawName) {
+        if (rawName == null || rawName.isBlank()) {
+            return 0L;
+        }
+        // Sanitize name: remove all non-alphanumeric chars to guarantee safety against wildcard/SQL injection manipulation
+        String sanitizedName = rawName.replaceAll("[^a-zA-Z0-9_-]", "");
+        if (sanitizedName.isBlank()) {
+            return 0L;
+        }
+
         try {
             String sql = "SELECT COUNT(*) FROM csv_records WHERE LOWER(first_name) LIKE LOWER(?) OR LOWER(username) LIKE LOWER(?)";
-            String queryParam = "%" + name + "%";
+            String queryParam = "%" + sanitizedName + "%";
             Long count = jdbcTemplate.queryForObject(sql, Long.class, queryParam, queryParam);
             return count != null ? count : 0L;
         } catch (Exception e) {

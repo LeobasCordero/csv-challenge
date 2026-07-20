@@ -4,7 +4,6 @@ import com.challenge.csv.features.common.constants.MessageConstants;
 import com.challenge.csv.features.jobcontrol.registry.JobHandle;
 import com.challenge.csv.features.orchestrator.handler.StrategyHandler;
 import com.challenge.csv.features.orchestrator.model.StrategyEnum;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.io.BufferedReader;
@@ -23,12 +22,6 @@ import java.util.concurrent.Future;
  */
 @Component
 public class VirtualThreadsStrategyHandler implements StrategyHandler {
-
-    private final JdbcTemplate jdbcTemplate;
-
-    public VirtualThreadsStrategyHandler(JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
 
     @Override
     public boolean supports(StrategyEnum strategy) {

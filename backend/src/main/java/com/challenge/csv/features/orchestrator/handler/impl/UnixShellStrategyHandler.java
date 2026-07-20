@@ -16,7 +16,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 
 /**
- * Strategy 4: External process pipeline execution via ProcessBuilder with Java process fallback for non-POSIX environments.
+ * Strategy 4: External process pipeline execution via ProcessBuilder with Java
+ * process fallback for non-POSIX environments.
  */
 @Component
 public class UnixShellStrategyHandler implements StrategyHandler {
@@ -38,19 +39,23 @@ public class UnixShellStrategyHandler implements StrategyHandler {
         boolean processStarted = false;
         long count = 0;
 
-        // Try executing shell command if bash is available
+        // Try executing native command safely without shell string interpolation to prevent command injection
         boolean isPosix = !System.getProperty("os.name").toLowerCase().contains("win");
         if (isPosix) {
             try {
-                ProcessBuilder pb = new ProcessBuilder("bash", "-c", "wc -l < " + filePath);
+                ProcessBuilder pb = new ProcessBuilder("wc", "-l", path.toAbsolutePath().toString());
                 pb.redirectErrorStream(true);
                 Process process = pb.start();
-                try (BufferedReader br = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                    String line = br.readLine();
-                    if (line != null && line.trim().matches("\\d+")) {
-                        count = Math.max(0, Long.parseLong(line.trim()) - 1);
-                        handle.addProcessed(count);
-                        processStarted = true;
+                try (BufferedReader br = new BufferedReader(
+                        new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+                    String outputLine = br.readLine();
+                    if (outputLine != null) {
+                        String[] parts = outputLine.trim().split("\\s+");
+                        if (parts.length > 0 && parts[0].matches("\\d+")) {
+                            count = Math.max(0, Long.parseLong(parts[0]) - 1);
+                            handle.addProcessed(count);
+                            processStarted = true;
+                        }
                     }
                 }
                 process.waitFor();
@@ -62,9 +67,7 @@ public class UnixShellStrategyHandler implements StrategyHandler {
         if (!processStarted) {
             // Java Process Runner Fallback
             try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-                String header = reader.readLine(); // skip header
-                String line;
-                while ((line = reader.readLine()) != null) {
+                while (reader.readLine() != null) {
                     if (handle.isCancelled()) {
                         break;
                     }
