@@ -1,9 +1,14 @@
 package com.challenge.csv.features.deduplication.service.impl;
 
+import com.challenge.csv.features.common.config.StorageProperties;
+import com.challenge.csv.features.common.constants.MessageConstants;
+import com.challenge.csv.features.common.model.FileStatus;
+import com.challenge.csv.features.common.util.FileNameUtils;
 import com.challenge.csv.features.deduplication.dto.DeduplicationRequest;
 import com.challenge.csv.features.deduplication.service.DeduplicationService;
 import com.challenge.csv.features.generator.dto.JobResponse;
 import com.challenge.csv.features.jobcontrol.model.JobStatus;
+import com.challenge.csv.features.jobcontrol.model.JobType;
 import com.challenge.csv.features.jobcontrol.registry.JobHandle;
 import com.challenge.csv.features.jobcontrol.registry.JobRegistry;
 import org.slf4j.Logger;
@@ -30,37 +35,42 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Implementation of DeduplicationService utilizing Redis set lookup and ID DESC
- * output sorting.
+ * Implementation of DeduplicationService utilizing Redis set lookup, ID DESC output sorting,
+ * StorageProperties, JobType & FileStatus Enums, and MessageConstants.
  */
 @Service
 public class DeduplicationServiceImpl implements DeduplicationService {
 
     private static final Logger log = LoggerFactory.getLogger(DeduplicationServiceImpl.class);
-    private static final String STORAGE_DIR = ".temp_storage";
     private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd_HHmm");
 
     private final RedisTemplate<String, String> redisTemplate;
     private final JobRegistry jobRegistry;
+    private final StorageProperties storageProperties;
 
-    public DeduplicationServiceImpl(RedisTemplate<String, String> redisTemplate, JobRegistry jobRegistry) {
+    public DeduplicationServiceImpl(
+            RedisTemplate<String, String> redisTemplate,
+            JobRegistry jobRegistry,
+            StorageProperties storageProperties
+    ) {
         this.redisTemplate = redisTemplate;
         this.jobRegistry = jobRegistry;
+        this.storageProperties = storageProperties;
     }
 
     @Override
     public JobResponse deduplicateFile(DeduplicationRequest request) {
         String jobId = "dedup-" + UUID.randomUUID().toString().substring(0, 8);
-        JobHandle handle = new JobHandle(jobId, "DEDUPLICATOR", 0);
+        JobHandle handle = new JobHandle(jobId, JobType.DEDUPLICATOR, 0);
         jobRegistry.registerJob(handle);
 
         CompletableFuture.runAsync(() -> executeDeduplication(handle, request));
 
-        return new JobResponse(jobId, JobStatus.RUNNING.name(), "Deduplication started in background");
+        return new JobResponse(jobId, JobStatus.RUNNING.name(), MessageConstants.DEDUPLICATION_STARTED_BG);
     }
 
     private void executeDeduplication(JobHandle handle, DeduplicationRequest request) {
-        Path inputPath = Paths.get(STORAGE_DIR, request.fileName());
+        Path inputPath = Paths.get(storageProperties.getTempDir(), request.fileName());
         File inputFile = inputPath.toFile();
 
         if (!inputFile.exists()) {
@@ -72,10 +82,11 @@ public class DeduplicationServiceImpl implements DeduplicationService {
         String timestamp = LocalDateTime.now().format(TIMESTAMP_FORMATTER);
         String targetExt = (request.targetFormat() != null && !request.targetFormat().isBlank())
                 ? request.targetFormat().toLowerCase()
-                : getExtension(request.fileName());
+                : FileNameUtils.getExtension(request.fileName());
 
-        String outputFileName = removeExtension(request.fileName()) + "_DEDUPLICATED_" + timestamp + "." + targetExt;
-        Path outputPath = Paths.get(STORAGE_DIR, outputFileName);
+        String baseName = FileNameUtils.removeExtension(request.fileName());
+        String outputFileName = FileNameUtils.generateFileName(baseName, FileStatus.DEDUPLICATED, timestamp, targetExt);
+        Path outputPath = Paths.get(storageProperties.getTempDir(), outputFileName);
 
         String redisSetKey = "dedup:set:" + handle.getJobId();
         Set<String> inMemorySet = new HashSet<>();
@@ -88,8 +99,7 @@ public class DeduplicationServiceImpl implements DeduplicationService {
             boolean isHeader = true;
 
             while ((line = reader.readLine()) != null) {
-                if (line.isBlank())
-                    continue;
+                if (line.isBlank()) continue;
 
                 if (isHeader) {
                     headerLine = line;
@@ -150,15 +160,5 @@ public class DeduplicationServiceImpl implements DeduplicationService {
         } catch (Exception e) {
             log.debug("Failed to clean up Redis set: {}", e.getMessage());
         }
-    }
-
-    private String getExtension(String fileName) {
-        int dot = fileName.lastIndexOf('.');
-        return (dot == -1) ? "csv" : fileName.substring(dot + 1);
-    }
-
-    private String removeExtension(String fileName) {
-        int dot = fileName.lastIndexOf('.');
-        return (dot == -1) ? fileName : fileName.substring(0, dot);
     }
 }
