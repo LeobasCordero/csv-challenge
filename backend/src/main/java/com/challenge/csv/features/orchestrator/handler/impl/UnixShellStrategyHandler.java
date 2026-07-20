@@ -1,5 +1,6 @@
 package com.challenge.csv.features.orchestrator.handler.impl;
 
+import com.challenge.csv.features.common.constants.MessageConstants;
 import com.challenge.csv.features.jobcontrol.registry.JobHandle;
 import com.challenge.csv.features.orchestrator.handler.StrategyHandler;
 import com.challenge.csv.features.orchestrator.model.StrategyEnum;
@@ -8,7 +9,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.io.BufferedReader;
-import java.io.File;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -32,7 +32,7 @@ public class UnixShellStrategyHandler implements StrategyHandler {
     public long execute(JobHandle handle, String filePath, int batchSize) throws Exception {
         Path path = Paths.get(filePath);
         if (!Files.exists(path)) {
-            throw new IllegalArgumentException("File does not exist: " + filePath);
+            throw new IllegalArgumentException(String.format(MessageConstants.FILE_NOT_FOUND, filePath));
         }
 
         boolean processStarted = false;

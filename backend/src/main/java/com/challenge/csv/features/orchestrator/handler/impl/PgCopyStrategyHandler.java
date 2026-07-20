@@ -1,5 +1,6 @@
 package com.challenge.csv.features.orchestrator.handler.impl;
 
+import com.challenge.csv.features.common.constants.MessageConstants;
 import com.challenge.csv.features.jobcontrol.registry.JobHandle;
 import com.challenge.csv.features.orchestrator.handler.StrategyHandler;
 import com.challenge.csv.features.orchestrator.model.StrategyEnum;
@@ -7,14 +8,12 @@ import org.postgresql.PGConnection;
 import org.postgresql.copy.CopyManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,11 +28,9 @@ public class PgCopyStrategyHandler implements StrategyHandler {
 
     private static final Logger log = LoggerFactory.getLogger(PgCopyStrategyHandler.class);
     private final DataSource dataSource;
-    private final JdbcTemplate jdbcTemplate;
 
-    public PgCopyStrategyHandler(DataSource dataSource, JdbcTemplate jdbcTemplate) {
+    public PgCopyStrategyHandler(DataSource dataSource) {
         this.dataSource = dataSource;
-        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
@@ -45,7 +42,7 @@ public class PgCopyStrategyHandler implements StrategyHandler {
     public long execute(JobHandle handle, String filePath, int batchSize) throws Exception {
         Path path = Paths.get(filePath);
         if (!Files.exists(path)) {
-            throw new IllegalArgumentException("File does not exist: " + filePath);
+            throw new IllegalArgumentException(String.format(MessageConstants.FILE_NOT_FOUND, filePath));
         }
 
         long count = 0;

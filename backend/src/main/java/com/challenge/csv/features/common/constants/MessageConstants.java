@@ -19,6 +19,9 @@ public final class MessageConstants {
     public static final String INVALID_EMAIL_FORMAT = "Invalid email format: %s";
     public static final String EMPTY_TAX_ID = "Tax ID cannot be empty";
 
+    public static final String FILE_NOT_FOUND = "File does not exist: %s";
+    public static final String DPO_DATASET_LOG_ERROR = "Failed to append DPO dataset record: {}";
+
     private MessageConstants() {
         // Private constructor for utility class
     }

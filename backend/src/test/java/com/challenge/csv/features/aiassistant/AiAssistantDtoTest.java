@@ -2,6 +2,7 @@ package com.challenge.csv.features.aiassistant;
 
 import com.challenge.csv.features.aiassistant.dto.AiQueryRequest;
 import com.challenge.csv.features.aiassistant.dto.AiQueryResponse;
+import com.challenge.csv.features.aiassistant.model.LanguageEnum;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
@@ -15,10 +16,15 @@ class AiAssistantDtoTest {
     void testAiQueryRequest() {
         AiQueryRequest request = new AiQueryRequest();
         request.setPrompt("Prompt");
-        request.setLanguage("ES");
+        request.setLanguage(LanguageEnum.ES);
 
         assertEquals("Prompt", request.getPrompt());
-        assertEquals("ES", request.getLanguage());
+        assertEquals(LanguageEnum.ES, request.getLanguage());
+
+        AiQueryRequest request2 = new AiQueryRequest("Prompt", "ES");
+        assertEquals(LanguageEnum.ES, request2.getLanguage());
+
+        assertEquals(LanguageEnum.EN, LanguageEnum.fromString("INVALID"));
     }
 
     @Test

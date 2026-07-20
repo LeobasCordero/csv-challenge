@@ -3,6 +3,7 @@ package com.challenge.csv.features.aiassistant;
 import com.challenge.csv.features.aiassistant.controller.AiAssistantController;
 import com.challenge.csv.features.aiassistant.dto.AiQueryRequest;
 import com.challenge.csv.features.aiassistant.dto.AiQueryResponse;
+import com.challenge.csv.features.aiassistant.model.LanguageEnum;
 import com.challenge.csv.features.aiassistant.service.AiAssistantService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,7 @@ class AiAssistantControllerTest {
 
     @Test
     void testQuery() throws Exception {
-        AiQueryRequest request = new AiQueryRequest("What strategies exist?", "EN");
+        AiQueryRequest request = new AiQueryRequest("What strategies exist?", LanguageEnum.EN);
         AiQueryResponse response = new AiQueryResponse("Supported 5 strategies", 0.95, List.of("Next query?"), LocalDateTime.now());
 
         Mockito.when(aiAssistantService.processQuery(Mockito.any())).thenReturn(response);
