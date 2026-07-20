@@ -7,7 +7,7 @@ public record ValidationResult(
         boolean valid,
         String reason
 ) {
-    public static ValidationResult valid() {
+    public static ValidationResult ok() {
         return new ValidationResult(true, null);
     }
 

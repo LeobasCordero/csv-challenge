@@ -23,7 +23,7 @@ public abstract class ValidationHandler {
 
     protected ValidationResult checkNext(String rawLine, String[] tokens) {
         if (nextHandler == null) {
-            return ValidationResult.valid();
+            return ValidationResult.ok();
         }
         return nextHandler.validate(rawLine, tokens);
     }
