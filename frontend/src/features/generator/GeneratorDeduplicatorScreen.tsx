@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { API_BASE_URL, DEFAULT_FILE_SIZE_MB, DEFAULT_INVALID_RECORD_PERCENTAGE } from '../../constants/appConstants';
 import { ERROR_MESSAGES } from '../../constants/errorConstants';
 import { FileFormatEnum } from '../../enums/strategyEnum';
 import { useToast } from '../common/ToastContext';
-import { Cpu, FileSpreadsheet, Play, CheckCircle } from 'lucide-react';
+import { Cpu, FileSpreadsheet, Play, CheckCircle, RefreshCw } from 'lucide-react';
 
 export const GeneratorDeduplicatorScreen: React.FC = () => {
   const { addToast } = useToast();
@@ -17,9 +17,29 @@ export const GeneratorDeduplicatorScreen: React.FC = () => {
   const [generatedFileResult, setGeneratedFileResult] = useState<string | null>(null);
 
   // Deduplicator state
-  const [dedupTargetFile, setDedupTargetFile] = useState<string>('dataset_10MB_COMPLETED_20260720_1200.csv');
+  const [dedupTargetFile, setDedupTargetFile] = useState<string>('');
+  const [availableFiles, setAvailableFiles] = useState<string[]>([]);
   const [isDeduplicating, setIsDeduplicating] = useState<boolean>(false);
   const [dedupResultFile, setDedupResultFile] = useState<string | null>(null);
+
+  const loadAvailableFiles = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/generator/files`);
+      if (res.ok) {
+        const files: string[] = await res.json();
+        setAvailableFiles(files);
+        if (files.length > 0 && !dedupTargetFile) {
+          setDedupTargetFile(files[0]);
+        }
+      }
+    } catch (err) {
+      // Ignore initial load errors
+    }
+  };
+
+  useEffect(() => {
+    loadAvailableFiles();
+  }, []);
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,6 +66,9 @@ export const GeneratorDeduplicatorScreen: React.FC = () => {
       setGeneratedFileResult(generatedName);
       setDedupTargetFile(generatedName);
       addToast('success', 'Generator Task Started', `Job ID ${data.jobId} created.`);
+      
+      // Refresh available files after brief delay
+      setTimeout(loadAvailableFiles, 1500);
     } catch (err: any) {
       addToast('error', 'Generation Error', err.message || ERROR_MESSAGES.GENERATOR_FAILED);
     } finally {
@@ -74,6 +97,7 @@ export const GeneratorDeduplicatorScreen: React.FC = () => {
       const cleanedName = dedupTargetFile.replace('_COMPLETED_', '_DEDUPLICATED_ID_DESC_');
       setDedupResultFile(cleanedName);
       addToast('success', 'Deduplication Completed', `Cleaned dataset exported for job ${data.jobId}`);
+      setTimeout(loadAvailableFiles, 1500);
     } catch (err: any) {
       addToast('error', 'Deduplication Error', err.message || ERROR_MESSAGES.DEDUPLICATION_FAILED);
     } finally {
@@ -172,14 +196,40 @@ export const GeneratorDeduplicatorScreen: React.FC = () => {
 
           <form onSubmit={handleDeduplicate} style={{ marginTop: '1.25rem' }}>
             <div className="form-group">
-              <label className="form-label">Target Dataset File to Clean</label>
-              <input
-                type="text"
-                className="form-input"
-                value={dedupTargetFile}
-                onChange={e => setDedupTargetFile(e.target.value)}
-                required
-              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                <label className="form-label" style={{ marginBottom: 0 }}>Target Dataset File to Clean</label>
+                <button
+                  type="button"
+                  onClick={loadAvailableFiles}
+                  style={{ background: 'none', border: 'none', color: 'var(--accent-indigo)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem' }}
+                >
+                  <RefreshCw size={14} /> Refresh List
+                </button>
+              </div>
+
+              {availableFiles.length > 0 ? (
+                <select
+                  className="form-select"
+                  value={dedupTargetFile}
+                  onChange={e => setDedupTargetFile(e.target.value)}
+                  required
+                >
+                  {availableFiles.map(file => (
+                    <option key={file} value={file}>
+                      {file}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  className="form-input"
+                  value={dedupTargetFile}
+                  onChange={e => setDedupTargetFile(e.target.value)}
+                  placeholder="e.g. dataset_10MB_COMPLETED_20260720_1515.csv"
+                  required
+                />
+              )}
             </div>
 
             <div className="form-group">
@@ -190,7 +240,7 @@ export const GeneratorDeduplicatorScreen: React.FC = () => {
               </select>
             </div>
 
-            <button type="submit" className="btn btn-emerald" style={{ width: '100%', marginTop: '1rem' }} disabled={isDeduplicating}>
+            <button type="submit" className="btn btn-emerald" style={{ width: '100%', marginTop: '1rem' }} disabled={isDeduplicating || !dedupTargetFile}>
               <Play size={18} />
               <span>{isDeduplicating ? 'Deduplicating & Sorting...' : 'Run Deduplicator (ID DESC)'}</span>
             </button>

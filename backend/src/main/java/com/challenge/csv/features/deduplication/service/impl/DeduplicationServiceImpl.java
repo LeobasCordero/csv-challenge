@@ -8,10 +8,13 @@ import com.challenge.csv.features.common.util.FileNameUtils;
 import com.challenge.csv.features.deduplication.dto.DeduplicationRequest;
 import com.challenge.csv.features.deduplication.service.DeduplicationService;
 import com.challenge.csv.features.generator.dto.JobResponse;
+import com.challenge.csv.features.history.dto.ExecutionHistoryDto;
+import com.challenge.csv.features.history.service.HistoryService;
 import com.challenge.csv.features.jobcontrol.model.JobStatus;
 import com.challenge.csv.features.jobcontrol.model.JobType;
 import com.challenge.csv.features.jobcontrol.registry.JobHandle;
 import com.challenge.csv.features.jobcontrol.registry.JobRegistry;
+import com.challenge.csv.features.logs.service.LogStreamService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -46,15 +49,21 @@ public class DeduplicationServiceImpl implements DeduplicationService {
     private final RedisTemplate<String, String> redisTemplate;
     private final JobRegistry jobRegistry;
     private final StorageProperties storageProperties;
+    private final LogStreamService logStreamService;
+    private final HistoryService historyService;
 
     public DeduplicationServiceImpl(
             RedisTemplate<String, String> redisTemplate,
             JobRegistry jobRegistry,
-            StorageProperties storageProperties
+            StorageProperties storageProperties,
+            LogStreamService logStreamService,
+            HistoryService historyService
     ) {
         this.redisTemplate = redisTemplate;
         this.jobRegistry = jobRegistry;
         this.storageProperties = storageProperties;
+        this.logStreamService = logStreamService;
+        this.historyService = historyService;
     }
 
     @Override
@@ -65,10 +74,15 @@ public class DeduplicationServiceImpl implements DeduplicationService {
 
         CompletableFuture.runAsync(() -> executeDeduplication(handle, request));
 
+        if (logStreamService != null) {
+            logStreamService.addLog("INFO", "com.challenge.csv.features.deduplication", "Started deduplication job " + jobId + " on file " + request.fileName());
+        }
+
         return new JobResponse(jobId, JobStatus.RUNNING.name(), MessageConstants.DEDUPLICATION_STARTED_BG);
     }
 
     private void executeDeduplication(JobHandle handle, DeduplicationRequest request) {
+        long startMs = System.currentTimeMillis();
         String cleanFileName = Paths.get(request.fileName()).getFileName().toString();
         Path inputPath = Paths.get(storageProperties.getTempDir(), cleanFileName);
         File inputFile = inputPath.toFile();
@@ -76,6 +90,9 @@ public class DeduplicationServiceImpl implements DeduplicationService {
         if (!inputFile.exists()) {
             log.error("Input file for deduplication not found: {}", inputPath.toAbsolutePath());
             handle.setStatus(JobStatus.FAILED);
+            if (logStreamService != null) {
+                logStreamService.addLog("ERROR", "com.challenge.csv.features.deduplication", "Deduplication failed. File not found: " + cleanFileName);
+            }
             return;
         }
 
@@ -84,7 +101,7 @@ public class DeduplicationServiceImpl implements DeduplicationService {
                 ? request.targetFormat().toLowerCase()
                 : FileNameUtils.getExtension(request.fileName());
 
-        String baseName = FileNameUtils.removeExtension(request.fileName());
+        String baseName = FileNameUtils.removeExtension(cleanFileName);
         String outputFileName = FileNameUtils.generateFileName(baseName, FileStatus.DEDUPLICATED, timestamp, targetExt);
         Path outputPath = Paths.get(storageProperties.getTempDir(), outputFileName);
 
@@ -97,6 +114,7 @@ public class DeduplicationServiceImpl implements DeduplicationService {
         try (BufferedReader reader = new BufferedReader(new FileReader(inputFile))) {
             String line;
             boolean isHeader = true;
+            long readCount = 0;
 
             while ((line = reader.readLine()) != null) {
                 if (line.isBlank()) continue;
@@ -114,6 +132,12 @@ public class DeduplicationServiceImpl implements DeduplicationService {
                     if (isNew) {
                         validRows.add(line);
                     }
+                }
+
+                readCount++;
+                if (readCount % 5000 == 0 && logStreamService != null) {
+                    logStreamService.addLog("INFO", "com.challenge.csv.features.deduplication",
+                            String.format("Deduplicating %s: %,d rows processed (%,d unique)", cleanFileName, readCount, validRows.size()));
                 }
             }
 
@@ -134,11 +158,35 @@ public class DeduplicationServiceImpl implements DeduplicationService {
             }
 
             handle.setStatus(JobStatus.COMPLETED);
+            long durationMs = Math.max(1, System.currentTimeMillis() - startMs);
+
             log.info("Deduplication completed. Filtered {} unique records into {}", validRows.size(), outputFileName);
+            if (logStreamService != null) {
+                logStreamService.addLog("INFO", "com.challenge.csv.features.deduplication",
+                        "Deduplication completed. Filtered " + validRows.size() + " unique records into " + outputFileName);
+            }
+
+            if (historyService != null) {
+                ExecutionHistoryDto historyDto = new ExecutionHistoryDto(
+                        null,
+                        "DATASET_DEDUPLICATOR",
+                        outputFileName,
+                        (long) validRows.size(),
+                        (long) validRows.size(),
+                        0L,
+                        durationMs,
+                        "COMPLETED",
+                        LocalDateTime.now()
+                );
+                historyService.recordExecution(historyDto);
+            }
 
         } catch (IOException e) {
             log.error("Error during deduplication processing", e);
             handle.setStatus(JobStatus.FAILED);
+            if (logStreamService != null) {
+                logStreamService.addLog("ERROR", "com.challenge.csv.features.deduplication", "Deduplication failed: " + e.getMessage());
+            }
         } finally {
             cleanupRedisSet(redisSetKey);
         }

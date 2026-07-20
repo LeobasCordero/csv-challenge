@@ -6,10 +6,13 @@ import com.challenge.csv.features.generator.service.GeneratorService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * REST Controller for dataset generation operations.
@@ -34,5 +37,15 @@ public class GeneratorController {
     public ResponseEntity<JobResponse> generateDataset(@Valid @RequestBody GenerationRequest request) {
         JobResponse response = generatorService.generateDataset(request);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
+    }
+
+    /**
+     * Retrieves list of generated files available in storage.
+     *
+     * @return list of file names
+     */
+    @GetMapping("/files")
+    public ResponseEntity<List<String>> getAvailableFiles() {
+        return ResponseEntity.ok(generatorService.getAvailableFiles());
     }
 }

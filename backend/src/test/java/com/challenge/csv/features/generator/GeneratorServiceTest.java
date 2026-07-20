@@ -26,7 +26,8 @@ class GeneratorServiceTest {
         jobRegistry = new JobRegistry();
         storageProperties = new StorageProperties();
         com.challenge.csv.features.logs.service.LogStreamService logStreamService = org.mockito.Mockito.mock(com.challenge.csv.features.logs.service.LogStreamService.class);
-        generatorService = new GeneratorServiceImpl(jobRegistry, storageProperties, logStreamService);
+        com.challenge.csv.features.history.service.HistoryService historyService = org.mockito.Mockito.mock(com.challenge.csv.features.history.service.HistoryService.class);
+        generatorService = new GeneratorServiceImpl(jobRegistry, storageProperties, logStreamService, historyService);
     }
 
     @Test

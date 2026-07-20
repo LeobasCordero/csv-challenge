@@ -12,10 +12,13 @@ import com.challenge.csv.features.generator.model.RecordStatus;
 import com.challenge.csv.features.generator.service.GeneratorService;
 import com.challenge.csv.features.generator.util.GeneratorBufferUtils;
 import com.challenge.csv.features.generator.util.SyntheticDataCatalog;
+import com.challenge.csv.features.history.dto.ExecutionHistoryDto;
+import com.challenge.csv.features.history.service.HistoryService;
 import com.challenge.csv.features.jobcontrol.model.JobStatus;
 import com.challenge.csv.features.jobcontrol.model.JobType;
 import com.challenge.csv.features.jobcontrol.registry.JobHandle;
 import com.challenge.csv.features.jobcontrol.registry.JobRegistry;
+import com.challenge.csv.features.logs.service.LogStreamService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -29,6 +32,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -36,7 +42,7 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Refactored implementation of GeneratorService using StorageProperties, MessageConstants,
  * FileStatus and JobType Enums, dynamic System Instant timestamps, thread parking,
- * and single try-catch blocks per method.
+ * live telemetry logs during generation, and execution history recording.
  */
 @Service
 public class GeneratorServiceImpl implements GeneratorService {
@@ -47,16 +53,19 @@ public class GeneratorServiceImpl implements GeneratorService {
 
     private final JobRegistry jobRegistry;
     private final StorageProperties storageProperties;
-    private final com.challenge.csv.features.logs.service.LogStreamService logStreamService;
+    private final LogStreamService logStreamService;
+    private final HistoryService historyService;
 
     public GeneratorServiceImpl(
             JobRegistry jobRegistry,
             StorageProperties storageProperties,
-            com.challenge.csv.features.logs.service.LogStreamService logStreamService
+            LogStreamService logStreamService,
+            HistoryService historyService
     ) {
         this.jobRegistry = jobRegistry;
         this.storageProperties = storageProperties;
         this.logStreamService = logStreamService;
+        this.historyService = historyService;
     }
 
     @Override
@@ -74,7 +83,28 @@ public class GeneratorServiceImpl implements GeneratorService {
         return new JobResponse(jobId, JobStatus.RUNNING.name(), MessageConstants.DATASET_GENERATION_STARTED_BG);
     }
 
+    @Override
+    public List<String> getAvailableFiles() {
+        List<String> filesList = new ArrayList<>();
+        try {
+            Path storagePath = Paths.get(storageProperties.getTempDir());
+            if (Files.exists(storagePath)) {
+                try (var stream = Files.list(storagePath)) {
+                    stream.filter(p -> !Files.isDirectory(p))
+                          .map(p -> p.getFileName().toString())
+                          .filter(name -> name.endsWith(".csv") || name.endsWith(".txt"))
+                          .sorted(Collections.reverseOrder())
+                          .forEach(filesList::add);
+                }
+            }
+        } catch (IOException e) {
+            log.error("Failed to list files in storage directory", e);
+        }
+        return filesList;
+    }
+
     private void executeGeneration(JobHandle handle, GenerationRequest request, long targetSizeBytes) {
+        long startMs = System.currentTimeMillis();
         String timestamp = LocalDateTime.now().format(AppConstants.FILE_TIMESTAMP_FORMATTER);
         String ext = request.fileFormat().toLowerCase();
         String prefix = (request.filePrefix() != null && !request.filePrefix().isBlank()) ? request.filePrefix() : "dataset";
@@ -91,7 +121,7 @@ public class GeneratorServiceImpl implements GeneratorService {
         File inProgressFile = storagePath.resolve(inProgressName).toFile();
         int dynamicBufferSize = GeneratorBufferUtils.calculateDynamicBufferSize(request.targetSizeMb());
 
-        writeDatasetToFile(inProgressFile, dynamicBufferSize, targetSizeBytes, handle, request, baseName, timestamp, ext);
+        writeDatasetToFile(inProgressFile, dynamicBufferSize, targetSizeBytes, handle, request, baseName, timestamp, ext, startMs);
     }
 
     private boolean ensureStorageDirectoryExists(Path storagePath) {
@@ -109,7 +139,8 @@ public class GeneratorServiceImpl implements GeneratorService {
     private void writeDatasetToFile(
             File inProgressFile, int bufferSize, long targetSizeBytes,
             JobHandle handle, GenerationRequest request,
-            String baseName, String timestamp, String ext
+            String baseName, String timestamp, String ext,
+            long startMs
     ) {
         Random random = new Random();
         long currentSizeBytes = 0;
@@ -141,10 +172,22 @@ public class GeneratorServiceImpl implements GeneratorService {
                     currentSizeBytes += rowBytes;
                     handle.addProcessed(rowBytes);
                     rowCount++;
+
+                    if (rowCount > 0 && rowCount % 2500 == 0) {
+                        int percent = (int) Math.min(99, (currentSizeBytes * 100) / targetSizeBytes);
+                        String progressMsg = String.format("Generating records: %,d rows written (%d%% - %.2f MB)",
+                                rowCount, percent, (double) currentSizeBytes / (1024 * 1024));
+                        log.info(progressMsg);
+                        if (logStreamService != null) {
+                            logStreamService.addLog("INFO", "com.challenge.csv.features.generator", progressMsg);
+                        }
+                    }
                 }
 
                 writer.flush();
             }
+
+            long durationMs = Math.max(1, System.currentTimeMillis() - startMs);
 
             if (handle.isCancelled()) {
                 String cancelName = FileNameUtils.generateFileName(baseName, FileStatus.CANCELLED, timestamp, ext);
@@ -156,6 +199,21 @@ public class GeneratorServiceImpl implements GeneratorService {
                 log.info("Dataset generation completed. Generated {} rows into {}", rowCount, completedName);
                 if (logStreamService != null) {
                     logStreamService.addLog("INFO", "com.challenge.csv.features.generator", "Dataset generation completed. Generated " + rowCount + " rows into " + completedName);
+                }
+
+                if (historyService != null) {
+                    ExecutionHistoryDto historyDto = new ExecutionHistoryDto(
+                            null,
+                            "DATASET_GENERATOR",
+                            completedName,
+                            rowCount,
+                            rowCount,
+                            0L,
+                            durationMs,
+                            "COMPLETED",
+                            LocalDateTime.now()
+                    );
+                    historyService.recordExecution(historyDto);
                 }
             }
 

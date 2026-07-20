@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { StrategyEnum, JobStatusEnum } from '../../enums/strategyEnum';
-import { API_BASE_URL, STORAGE_DIR } from '../../constants/appConstants';
+import { API_BASE_URL } from '../../constants/appConstants';
 import { ERROR_MESSAGES } from '../../constants/errorConstants';
 import { useToast } from '../common/ToastContext';
-import { Play, Pause, RotateCcw, OctagonX, Zap, Gauge } from 'lucide-react';
+import { Play, Pause, RotateCcw, OctagonX, Zap, Gauge, RefreshCw } from 'lucide-react';
 
 interface JobState {
   jobId: string | null;
@@ -21,7 +21,8 @@ interface JobState {
 export const OrchestratorScreen: React.FC = () => {
   const { addToast } = useToast();
   const [strategy, setStrategy] = useState<StrategyEnum>(StrategyEnum.STRATEGY_1_PG_COPY);
-  const [fileName, setFileName] = useState<string>(`${STORAGE_DIR}/dataset_1GB_PENDING_20260720_1200.csv`);
+  const [fileName, setFileName] = useState<string>('');
+  const [availableFiles, setAvailableFiles] = useState<string[]>([]);
   const [batchSize, setBatchSize] = useState<number>(10000);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
@@ -37,6 +38,25 @@ export const OrchestratorScreen: React.FC = () => {
     rowsPerSec: 0,
     mbPerSec: 0,
   });
+
+  const loadAvailableFiles = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/generator/files`);
+      if (res.ok) {
+        const files: string[] = await res.json();
+        setAvailableFiles(files);
+        if (files.length > 0 && !fileName) {
+          setFileName(files[0]);
+        }
+      }
+    } catch (err) {
+      // Ignore initial load errors
+    }
+  };
+
+  useEffect(() => {
+    loadAvailableFiles();
+  }, []);
 
   // Poll active job status when running or paused
   useEffect(() => {
@@ -162,14 +182,40 @@ export const OrchestratorScreen: React.FC = () => {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Target Dataset File</label>
-              <input
-                type="text"
-                className="form-input"
-                value={fileName}
-                onChange={e => setFileName(e.target.value)}
-                required
-              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                <label className="form-label" style={{ marginBottom: 0 }}>Target Dataset File</label>
+                <button
+                  type="button"
+                  onClick={loadAvailableFiles}
+                  style={{ background: 'none', border: 'none', color: 'var(--accent-cyan)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem' }}
+                >
+                  <RefreshCw size={14} /> Refresh List
+                </button>
+              </div>
+
+              {availableFiles.length > 0 ? (
+                <select
+                  className="form-select"
+                  value={fileName}
+                  onChange={e => setFileName(e.target.value)}
+                  required
+                >
+                  {availableFiles.map(file => (
+                    <option key={file} value={file}>
+                      {file}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  className="form-input"
+                  value={fileName}
+                  onChange={e => setFileName(e.target.value)}
+                  placeholder="e.g. dataset_10MB_COMPLETED_20260720_1515.csv"
+                  required
+                />
+              )}
             </div>
 
             <div className="form-group">
@@ -184,7 +230,7 @@ export const OrchestratorScreen: React.FC = () => {
               />
             </div>
 
-            <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: '1rem' }} disabled={isSubmitting}>
+            <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: '1rem' }} disabled={isSubmitting || !fileName}>
               <Play size={18} />
               <span>{isSubmitting ? 'Starting...' : 'Execute Core Strategy'}</span>
             </button>

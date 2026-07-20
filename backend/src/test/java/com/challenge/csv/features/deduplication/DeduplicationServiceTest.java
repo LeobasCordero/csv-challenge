@@ -36,8 +36,9 @@ class DeduplicationServiceTest {
     void setUp() {
         redisTemplate = Mockito.mock(RedisTemplate.class);
         jobRegistry = new JobRegistry();
-        storageProperties = new StorageProperties();
-        deduplicationService = new DeduplicationServiceImpl(redisTemplate, jobRegistry, storageProperties);
+        com.challenge.csv.features.logs.service.LogStreamService logStreamService = Mockito.mock(com.challenge.csv.features.logs.service.LogStreamService.class);
+        com.challenge.csv.features.history.service.HistoryService historyService = Mockito.mock(com.challenge.csv.features.history.service.HistoryService.class);
+        deduplicationService = new DeduplicationServiceImpl(redisTemplate, jobRegistry, storageProperties, logStreamService, historyService);
     }
 
     @Test
