@@ -42,6 +42,18 @@ class HistoryControllerTest {
     }
 
     @Test
+    void testGetHistoryByStrategyFilter() throws Exception {
+        ExecutionHistoryDto dto = new ExecutionHistoryDto(
+                "h-1", "STRATEGY_1_PG_COPY", "file.csv", 100L, 100L, 0L, 500L, "COMPLETED", LocalDateTime.now()
+        );
+        Mockito.when(historyService.getHistoryByStrategy("STRATEGY_1_PG_COPY")).thenReturn(List.of(dto));
+
+        mockMvc.perform(get("/api/v1/history?strategy=STRATEGY_1_PG_COPY"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value("h-1"));
+    }
+
+    @Test
     void testGetHistoryByIdFound() throws Exception {
         ExecutionHistoryDto dto = new ExecutionHistoryDto(
                 "h-1", "STRATEGY_1_PG_COPY", "file.csv", 100L, 100L, 0L, 500L, "COMPLETED", LocalDateTime.now()

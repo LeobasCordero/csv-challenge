@@ -50,4 +50,34 @@ class RedpandaStrategyTest {
         assertEquals(1, count);
         Mockito.verify(kafkaTemplate, Mockito.times(1)).send(Mockito.eq("csv-ingestion-events"), Mockito.anyString(), Mockito.anyString());
     }
+
+    @Test
+    void testExecuteWithKafkaTemplateErrorFallback(@TempDir Path tempDir) throws Exception {
+        Path file = tempDir.resolve("test_redpanda_err.csv");
+        Files.writeString(file, "id,username\n1,user1\n2,user2\n");
+
+        @SuppressWarnings("unchecked")
+        KafkaTemplate<String, String> kafkaTemplate = Mockito.mock(KafkaTemplate.class);
+        Mockito.when(kafkaTemplate.send(Mockito.anyString(), Mockito.anyString(), Mockito.anyString()))
+                .thenThrow(new RuntimeException("Kafka unreachable"));
+
+        RedpandaStrategyHandler handler = new RedpandaStrategyHandler(Optional.of(kafkaTemplate));
+        JobHandle handle = new JobHandle("job-rp-err", "STRATEGY_EXECUTION", 2);
+
+        long count = handler.execute(handle, file.toString(), 100);
+        assertEquals(2, count);
+    }
+
+    @Test
+    void testExecuteCancelled(@TempDir Path tempDir) throws Exception {
+        Path file = tempDir.resolve("test_redpanda_cancel.csv");
+        Files.writeString(file, "id,username\n1,user1\n");
+
+        RedpandaStrategyHandler handler = new RedpandaStrategyHandler(Optional.empty());
+        JobHandle handle = new JobHandle("job-rp-cancel", "STRATEGY_EXECUTION", 1);
+        handle.setCancelled(true);
+
+        long count = handler.execute(handle, file.toString(), 100);
+        assertEquals(0, count);
+    }
 }
