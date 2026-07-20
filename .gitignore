@@ -29,7 +29,7 @@ build/
 out/
 bin/
 .gradle/
-!gradle/wrapper/gradle-wrapper.jar
+!**/gradle/wrapper/gradle-wrapper.jar
 
 # React / Node.js
 **/node_modules/
