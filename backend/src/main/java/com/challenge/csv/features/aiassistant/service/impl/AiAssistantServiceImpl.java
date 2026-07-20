@@ -32,6 +32,7 @@ public class AiAssistantServiceImpl implements AiAssistantService, AiAssistantIn
     // Patterns for analytical intent extraction
     private static final Pattern SIZE_CONVERSION_PATTERN = Pattern.compile("(\\d+)\\s*(mb|gb|kb)", Pattern.CASE_INSENSITIVE);
     private static final Pattern RECORD_COUNT_CONVERSION_PATTERN = Pattern.compile("(\\d+)\\s*(?:registros|records)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SIZE_UNITS_PATTERN = Pattern.compile("\\b(?:mb|gb|kb)\\b|equivalen", Pattern.CASE_INSENSITIVE);
 
     private static final Pattern NAME_PATTERN = Pattern.compile("(?:nombre|name)\\s+(?:de\\s+)?([A-Za-z0-9_-]+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern LAST_NAME_PATTERN = Pattern.compile("(?:apellido|last\\s+name)\\s+(?:de\\s+)?([A-Za-z0-9_-]+)", Pattern.CASE_INSENSITIVE);
@@ -87,8 +88,7 @@ public class AiAssistantServiceImpl implements AiAssistantService, AiAssistantIn
                 String typeStr = isSum ? "sum" : "average";
                 chosen = String.format("As Senior Data Analyst, I report that the %s account balance for the requested criteria is $%.2f USD.", typeStr, numericResult);
                 rejected = String.format("The calculated value is $%.2f USD.", numericResult);
-            }
-        } else if (lowerPrompt.contains("mb") || lowerPrompt.contains("gb") || lowerPrompt.contains("kb") || lowerPrompt.contains("equivalen")) {
+        } else if (SIZE_UNITS_PATTERN.matcher(lowerPrompt).find()) {
             // Category C: Size / Record Volume Conversion
             queryCategory = "DATA_SIZE_CONVERSION";
             Matcher sizeMatcher = SIZE_CONVERSION_PATTERN.matcher(prompt);
