@@ -2,11 +2,11 @@ package com.challenge.csv.features.common.config;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfigurationSource;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -27,7 +27,7 @@ class CorsConfigTest {
     @Test
     void testFilterChain() throws Exception {
         HttpSecurity http = mock(HttpSecurity.class, RETURNS_DEEP_STUBS);
-        SecurityFilterChain chain = mock(SecurityFilterChain.class);
+        DefaultSecurityFilterChain chain = mock(DefaultSecurityFilterChain.class);
         when(http.build()).thenReturn(chain);
 
         SecurityFilterChain result = corsConfig.filterChain(http);
