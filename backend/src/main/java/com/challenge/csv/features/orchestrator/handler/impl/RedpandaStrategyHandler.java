@@ -49,7 +49,7 @@ public class RedpandaStrategyHandler implements StrategyHandler {
         boolean kafkaAvailable = kafkaTemplate.isPresent();
 
         try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-            String header = reader.readLine(); // skip header
+            reader.readLine(); // skip header
             String line;
 
             while ((line = reader.readLine()) != null) {
