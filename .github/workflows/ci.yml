@@ -43,11 +43,17 @@ jobs:
           java-version: '21'
           cache: 'gradle'
 
+      - name: Purge Temporary Logs Directory
+        working-directory: ./backend
+        run: |
+          mkdir -p .temp_storage/logs
+          rm -rf .temp_storage/logs/*
+
       - name: Build and Test Backend (Gradle + JaCoCo Audit)
         working-directory: ./backend
         run: |
           chmod +x gradlew
-          ./gradlew test jacocoTestReport --no-daemon
+          ./gradlew test jacocoTestReport jacocoTestCoverageVerification --no-daemon --build-cache
 
       - name: Upload JaCoCo Report
         if: always()
@@ -75,6 +81,6 @@ jobs:
       - name: Verify Frontend TypeScript and Tests
         working-directory: ./frontend
         run: |
-          npm ci
+          npm ci --prefer-offline
           npm run test
           npm run build

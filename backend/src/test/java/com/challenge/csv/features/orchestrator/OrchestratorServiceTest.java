@@ -83,4 +83,29 @@ class OrchestratorServiceTest {
         OrchestrationRequest request = new OrchestrationRequest("dataset.csv", StrategyEnum.STRATEGY_1_PG_COPY, 1000);
         assertThrows(IllegalArgumentException.class, () -> service.executeStrategy(request));
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(StrategyEnum.class)
+    void shouldRouteAllSupportedStrategies(StrategyEnum strategy, @TempDir Path tempDir) throws Exception {
+        StrategyHandler handler = Mockito.mock(StrategyHandler.class);
+        Mockito.when(handler.supports(strategy)).thenReturn(true);
+        Mockito.when(handler.execute(Mockito.any(), Mockito.anyString(), Mockito.anyInt())).thenReturn(100L);
+
+        JobRegistry jobRegistry = new JobRegistry();
+        HistoryService historyService = Mockito.mock(HistoryService.class);
+        StorageProperties properties = new StorageProperties();
+        properties.setTempDir(tempDir.toString());
+
+        OrchestratorServiceImpl service = new OrchestratorServiceImpl(
+                List.of(handler), jobRegistry, historyService, properties
+        );
+
+        java.nio.file.Files.writeString(tempDir.resolve("test.csv"), "id,username\n1,user\n");
+
+        OrchestrationRequest request = new OrchestrationRequest("test.csv", strategy, 500);
+        OrchestrationResponse response = service.executeStrategy(request);
+
+        assertNotNull(response.getJobId());
+        assertEquals(strategy, response.getStrategy());
+    }
 }
