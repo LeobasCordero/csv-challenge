@@ -40,10 +40,10 @@ class AiAssistantServiceTest {
         DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
         JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
 
-        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class), Mockito.<Object[]>any()))
-                .thenReturn(12500.50);
-        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class), Mockito.any()))
-                .thenReturn(12500.50);
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class))).thenReturn(12500.50);
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class), Mockito.<Object[]>any())).thenReturn(12500.50);
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class), Mockito.any())).thenReturn(12500.50);
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class), Mockito.any(), Mockito.any())).thenReturn(12500.50);
 
         AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
         AiQueryRequest request = new AiQueryRequest("¿Cuál es el promedio de sueldo de usuarios del pais MX?", LanguageEnum.ES);
@@ -61,8 +61,10 @@ class AiAssistantServiceTest {
         DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
         JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
 
-        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class), Mockito.<Object[]>any()))
-                .thenReturn(500000.0);
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class))).thenReturn(500000.0);
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class), Mockito.<Object[]>any())).thenReturn(500000.0);
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class), Mockito.any())).thenReturn(500000.0);
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class), Mockito.any(), Mockito.any())).thenReturn(500000.0);
 
         AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
         AiQueryRequest request = new AiQueryRequest("What is the sum of balance for active users?", LanguageEnum.EN);
@@ -128,10 +130,10 @@ class AiAssistantServiceTest {
         DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
         JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
 
-        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.<Object[]>any()))
-                .thenReturn(42L);
-        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.any(), Mockito.any(), Mockito.any()))
-                .thenReturn(42L);
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class))).thenReturn(42L);
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.<Object[]>any())).thenReturn(42L);
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.any())).thenReturn(42L);
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.any(), Mockito.any())).thenReturn(42L);
 
         AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
         AiQueryRequest request = new AiQueryRequest("¿Cuántos usuarios con el nombre Pedro y estatus VALID se han procesado?", LanguageEnum.ES);
@@ -149,8 +151,10 @@ class AiAssistantServiceTest {
         DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
         JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
 
-        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.<Object[]>any()))
-                .thenReturn(15L);
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class))).thenReturn(15L);
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.<Object[]>any())).thenReturn(15L);
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.any())).thenReturn(15L);
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.any(), Mockito.any())).thenReturn(15L);
 
         AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
         AiQueryRequest request = new AiQueryRequest("How many records for last name Perez in country US with status INVALID?", LanguageEnum.EN);
@@ -167,8 +171,8 @@ class AiAssistantServiceTest {
         DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
         JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
 
-        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.<Object[]>any()))
-                .thenThrow(new RuntimeException("Database error"));
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class))).thenThrow(new RuntimeException("Database error"));
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.<Object[]>any())).thenThrow(new RuntimeException("Database error"));
 
         AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
         AiQueryRequest request = new AiQueryRequest("How many records for name John?", LanguageEnum.EN);
