@@ -88,6 +88,7 @@ public class AiAssistantServiceImpl implements AiAssistantService, AiAssistantIn
                 String typeStr = isSum ? "sum" : "average";
                 chosen = String.format("As Senior Data Analyst, I report that the %s account balance for the requested criteria is $%.2f USD.", typeStr, numericResult);
                 rejected = String.format("The calculated value is $%.2f USD.", numericResult);
+            }
         } else if (SIZE_UNITS_PATTERN.matcher(lowerPrompt).find()) {
             // Category C: Size / Record Volume Conversion
             queryCategory = "DATA_SIZE_CONVERSION";
