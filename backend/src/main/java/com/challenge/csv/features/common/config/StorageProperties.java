@@ -12,6 +12,7 @@ public class StorageProperties {
 
     private String tempDir = ".temp_storage";
     private String logsDir = ".temp_storage/logs";
+    private String dpoDatasetFile = ".temp_storage/dpo_dataset.jsonl";
 
     public String getTempDir() {
         return tempDir;
@@ -27,5 +28,13 @@ public class StorageProperties {
 
     public void setLogsDir(String logsDir) {
         this.logsDir = logsDir;
+    }
+
+    public String getDpoDatasetFile() {
+        return dpoDatasetFile;
+    }
+
+    public void setDpoDatasetFile(String dpoDatasetFile) {
+        this.dpoDatasetFile = dpoDatasetFile;
     }
 }

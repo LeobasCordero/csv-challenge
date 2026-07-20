@@ -38,5 +38,6 @@ app:
   storage:
     temp-dir: .temp_storage
     logs-dir: .temp_storage/logs
+    dpo-dataset-file: .temp_storage/dpo_dataset.jsonl
   cors:
     allowed-origins: "http://localhost:5173,http://localhost:3000"

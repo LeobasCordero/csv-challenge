@@ -1,5 +1,6 @@
 package com.challenge.csv.features.aiassistant.dto;
 
+import com.challenge.csv.features.aiassistant.model.LanguageEnum;
 import jakarta.validation.constraints.NotBlank;
 
 /**
@@ -10,14 +11,19 @@ public class AiQueryRequest {
     @NotBlank(message = "Prompt must not be blank")
     private String prompt;
 
-    private String language = "EN";
+    private LanguageEnum language = LanguageEnum.EN;
 
     public AiQueryRequest() {
     }
 
-    public AiQueryRequest(String prompt, String language) {
+    public AiQueryRequest(String prompt, LanguageEnum language) {
         this.prompt = prompt;
         this.language = language;
+    }
+
+    public AiQueryRequest(String prompt, String languageStr) {
+        this.prompt = prompt;
+        this.language = LanguageEnum.fromString(languageStr);
     }
 
     public String getPrompt() {
@@ -28,11 +34,11 @@ public class AiQueryRequest {
         this.prompt = prompt;
     }
 
-    public String getLanguage() {
+    public LanguageEnum getLanguage() {
         return language;
     }
 
-    public void setLanguage(String language) {
+    public void setLanguage(LanguageEnum language) {
         this.language = language;
     }
 }

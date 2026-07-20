@@ -1,6 +1,8 @@
 package com.challenge.csv.features.aiassistant.service.impl;
 
 import com.challenge.csv.features.aiassistant.service.DpoLoggerService;
+import com.challenge.csv.features.common.config.StorageProperties;
+import com.challenge.csv.features.common.constants.MessageConstants;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,19 +18,23 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Service implementation for logging DPO preference pairs to JSONL file in .temp_storage.
+ * Service implementation for logging DPO preference pairs to JSONL file in storage directory.
  */
 @Service
 public class DpoLoggerServiceImpl implements DpoLoggerService {
 
     private static final Logger log = LoggerFactory.getLogger(DpoLoggerServiceImpl.class);
-    private static final String DPO_FILE_PATH = ".temp_storage/dpo_dataset.jsonl";
+    private final StorageProperties storageProperties;
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    public DpoLoggerServiceImpl(StorageProperties storageProperties) {
+        this.storageProperties = storageProperties;
+    }
 
     @Override
     public synchronized void logDpoPair(String prompt, String chosen, String rejected) {
         try {
-            Path path = Paths.get(DPO_FILE_PATH);
+            Path path = Paths.get(storageProperties.getDpoDatasetFile());
             if (path.getParent() != null && !Files.exists(path.getParent())) {
                 Files.createDirectories(path.getParent());
             }
@@ -48,7 +54,7 @@ public class DpoLoggerServiceImpl implements DpoLoggerService {
                 writer.write(jsonLine);
             }
         } catch (Exception e) {
-            log.error("Failed to append DPO dataset record: {}", e.getMessage(), e);
+            log.error(MessageConstants.DPO_DATASET_LOG_ERROR, e.getMessage(), e);
         }
     }
 }
