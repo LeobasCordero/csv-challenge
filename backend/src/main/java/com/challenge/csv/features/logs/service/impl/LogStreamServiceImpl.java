@@ -1,9 +1,8 @@
-package com.challenge.csv.features.logs.service.impl;
+package com.challenge.csv.features.logs.service;
 
 import com.challenge.csv.features.common.constants.AppConstants;
 import com.challenge.csv.features.logs.dto.LogEntryDto;
 import com.challenge.csv.features.logs.dto.RedpandaMetricsDto;
-import com.challenge.csv.features.logs.service.LogStreamService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -31,6 +30,12 @@ public class LogStreamServiceImpl implements LogStreamService {
         systemLogs.add(new LogEntryDto(UUID.randomUUID().toString(), now, "INFO", "com.challenge.csv.features.history", "Liquibase execution_history table synchronized successfully"));
         systemLogs.add(new LogEntryDto(UUID.randomUUID().toString(), now, "WARN", "com.challenge.csv.features.generator", "Default storage directory .temp_storage initialized"));
         systemLogs.add(new LogEntryDto(UUID.randomUUID().toString(), now, "INFO", "com.challenge.csv.features.redpanda", "Redpanda producer-consumer event broker listener connected"));
+    }
+
+    @Override
+    public void addLog(String level, String loggerName, String message) {
+        String now = LocalDateTime.now().format(AppConstants.LOG_TIMESTAMP_FORMATTER);
+        systemLogs.add(0, new LogEntryDto(UUID.randomUUID().toString(), now, level.toUpperCase(), loggerName, message));
     }
 
     @Override

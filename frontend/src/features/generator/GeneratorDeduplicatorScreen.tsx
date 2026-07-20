@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { API_BASE_URL, STORAGE_DIR, DEFAULT_FILE_SIZE_MB, DEFAULT_INVALID_RECORD_PERCENTAGE } from '../../constants/appConstants';
+import { API_BASE_URL, DEFAULT_FILE_SIZE_MB, DEFAULT_INVALID_RECORD_PERCENTAGE } from '../../constants/appConstants';
 import { ERROR_MESSAGES } from '../../constants/errorConstants';
 import { FileFormatEnum } from '../../enums/strategyEnum';
 import { useToast } from '../common/ToastContext';
@@ -17,7 +17,7 @@ export const GeneratorDeduplicatorScreen: React.FC = () => {
   const [generatedFileResult, setGeneratedFileResult] = useState<string | null>(null);
 
   // Deduplicator state
-  const [dedupTargetFile, setDedupTargetFile] = useState<string>(`${STORAGE_DIR}/dataset_1GB_COMPLETED_20260720_1200.csv`);
+  const [dedupTargetFile, setDedupTargetFile] = useState<string>('dataset_10MB_COMPLETED_20260720_1200.csv');
   const [isDeduplicating, setIsDeduplicating] = useState<boolean>(false);
   const [dedupResultFile, setDedupResultFile] = useState<string | null>(null);
 
@@ -42,8 +42,9 @@ export const GeneratorDeduplicatorScreen: React.FC = () => {
 
       const data = await res.json();
       const dateStr = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 13);
-      const generatedName = `${STORAGE_DIR}/${filePrefix}_${sizeMb}MB_PENDING_${dateStr}.${fileFormat.toLowerCase()}`;
+      const generatedName = `${filePrefix}_${sizeMb}MB_COMPLETED_${dateStr}.${fileFormat.toLowerCase()}`;
       setGeneratedFileResult(generatedName);
+      setDedupTargetFile(generatedName);
       addToast('success', 'Generator Task Started', `Job ID ${data.jobId} created.`);
     } catch (err: any) {
       addToast('error', 'Generation Error', err.message || ERROR_MESSAGES.GENERATOR_FAILED);

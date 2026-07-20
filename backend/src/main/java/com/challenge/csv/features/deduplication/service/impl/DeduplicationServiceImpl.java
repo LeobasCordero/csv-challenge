@@ -69,7 +69,8 @@ public class DeduplicationServiceImpl implements DeduplicationService {
     }
 
     private void executeDeduplication(JobHandle handle, DeduplicationRequest request) {
-        Path inputPath = Paths.get(storageProperties.getTempDir(), request.fileName());
+        String cleanFileName = Paths.get(request.fileName()).getFileName().toString();
+        Path inputPath = Paths.get(storageProperties.getTempDir(), cleanFileName);
         File inputFile = inputPath.toFile();
 
         if (!inputFile.exists()) {

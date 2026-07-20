@@ -19,6 +19,15 @@ public interface LogStreamService {
     List<LogEntryDto> getRecentLogs(String level);
 
     /**
+     * Appends a new log entry to the live system log buffer.
+     *
+     * @param level log level (INFO, WARN, ERROR)
+     * @param loggerName component logger name
+     * @param message log message content
+     */
+    void addLog(String level, String loggerName, String message);
+
+    /**
      * Retrieves real-time Redpanda stream metrics.
      *
      * @return RedpandaMetricsDto
