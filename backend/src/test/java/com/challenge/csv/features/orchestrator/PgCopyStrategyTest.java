@@ -8,7 +8,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
 import org.postgresql.PGConnection;
 import org.postgresql.copy.CopyManager;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
 import java.io.InputStream;
@@ -23,8 +22,7 @@ class PgCopyStrategyTest {
     @Test
     void testSupports() {
         DataSource dataSource = Mockito.mock(DataSource.class);
-        JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
-        PgCopyStrategyHandler handler = new PgCopyStrategyHandler(dataSource, jdbcTemplate);
+        PgCopyStrategyHandler handler = new PgCopyStrategyHandler(dataSource);
 
         assertTrue(handler.supports(StrategyEnum.STRATEGY_1_PG_COPY));
         assertFalse(handler.supports(StrategyEnum.STRATEGY_2_VIRTUAL_THREADS));
@@ -38,9 +36,8 @@ class PgCopyStrategyTest {
         DataSource dataSource = Mockito.mock(DataSource.class);
         Connection conn = Mockito.mock(Connection.class);
         Mockito.when(dataSource.getConnection()).thenReturn(conn);
-        JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
 
-        PgCopyStrategyHandler handler = new PgCopyStrategyHandler(dataSource, jdbcTemplate);
+        PgCopyStrategyHandler handler = new PgCopyStrategyHandler(dataSource);
         JobHandle handle = new JobHandle("job-1", "STRATEGY_EXECUTION", 2);
 
         long count = handler.execute(handle, file.toString(), 100);
@@ -63,8 +60,7 @@ class PgCopyStrategyTest {
         Mockito.when(conn.unwrap(PGConnection.class)).thenReturn(pgConn);
         Mockito.when(pgConn.getCopyAPI()).thenReturn(copyManager);
 
-        JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
-        PgCopyStrategyHandler handler = new PgCopyStrategyHandler(dataSource, jdbcTemplate);
+        PgCopyStrategyHandler handler = new PgCopyStrategyHandler(dataSource);
         JobHandle handle = new JobHandle("job-pg", "STRATEGY_EXECUTION", 3);
 
         long count = handler.execute(handle, file.toString(), 2);
@@ -80,9 +76,8 @@ class PgCopyStrategyTest {
         DataSource dataSource = Mockito.mock(DataSource.class);
         Connection conn = Mockito.mock(Connection.class);
         Mockito.when(dataSource.getConnection()).thenReturn(conn);
-        JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
 
-        PgCopyStrategyHandler handler = new PgCopyStrategyHandler(dataSource, jdbcTemplate);
+        PgCopyStrategyHandler handler = new PgCopyStrategyHandler(dataSource);
         JobHandle handle = new JobHandle("job-cancel", "STRATEGY_EXECUTION", 2);
         handle.setCancelled(true);
 
@@ -93,8 +88,7 @@ class PgCopyStrategyTest {
     @Test
     void testExecuteFileNotFound() {
         DataSource dataSource = Mockito.mock(DataSource.class);
-        JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
-        PgCopyStrategyHandler handler = new PgCopyStrategyHandler(dataSource, jdbcTemplate);
+        PgCopyStrategyHandler handler = new PgCopyStrategyHandler(dataSource);
         JobHandle handle = new JobHandle("job-1", "STRATEGY_EXECUTION", 0);
 
         assertThrows(IllegalArgumentException.class, () -> handler.execute(handle, "nonexistent.csv", 100));
