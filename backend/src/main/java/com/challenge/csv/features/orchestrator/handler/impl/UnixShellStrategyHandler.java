@@ -67,6 +67,7 @@ public class UnixShellStrategyHandler implements StrategyHandler {
         if (!processStarted) {
             // Java Process Runner Fallback
             try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+                reader.readLine(); // skip header
                 while (reader.readLine() != null) {
                     if (handle.isCancelled()) {
                         break;
