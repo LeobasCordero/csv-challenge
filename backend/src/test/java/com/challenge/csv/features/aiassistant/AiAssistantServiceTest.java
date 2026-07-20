@@ -56,6 +56,24 @@ class AiAssistantServiceTest {
     }
 
     @Test
+    void testProcessQueryFinancialSum() {
+        HistoryService historyService = Mockito.mock(HistoryService.class);
+        DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
+        JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
+
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class), Mockito.<Object[]>any()))
+                .thenReturn(500000.0);
+
+        AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
+        AiQueryRequest request = new AiQueryRequest("What is the sum of balance for active users?", LanguageEnum.EN);
+
+        AiQueryResponse response = service.processQuery(request);
+        assertNotNull(response);
+        assertEquals("FINANCIAL_AGGREGATION", response.getQueryCategory());
+        assertEquals(500000.0, response.getNumericResult());
+    }
+
+    @Test
     void testProcessQuerySizeConversion() {
         HistoryService historyService = Mockito.mock(HistoryService.class);
         DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
@@ -69,6 +87,23 @@ class AiAssistantServiceTest {
         assertEquals("DATA_SIZE_CONVERSION", response.getQueryCategory());
         assertNotNull(response.getNumericResult());
         assertTrue(response.getAnswer().contains("100 MB equivalen"));
+    }
+
+    @Test
+    void testProcessQuerySizeConversionGBAndKB() {
+        HistoryService historyService = Mockito.mock(HistoryService.class);
+        DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
+        JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
+
+        AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
+
+        AiQueryResponse resGb = service.processQuery(new AiQueryRequest("How many records in 1 GB?", LanguageEnum.EN));
+        assertEquals("DATA_SIZE_CONVERSION", resGb.getQueryCategory());
+        assertNotNull(resGb.getNumericResult());
+
+        AiQueryResponse resKb = service.processQuery(new AiQueryRequest("How many records in 500 KB?", LanguageEnum.EN));
+        assertEquals("DATA_SIZE_CONVERSION", resKb.getQueryCategory());
+        assertNotNull(resKb.getNumericResult());
     }
 
     @Test
@@ -106,5 +141,41 @@ class AiAssistantServiceTest {
         assertEquals("RECORD_FILTER", response.getQueryCategory());
         assertEquals(42.0, response.getNumericResult());
         assertTrue(response.getAnswer().contains("42 registros"));
+    }
+
+    @Test
+    void testProcessQueryRecordFilterLastNameAndCountry() {
+        HistoryService historyService = Mockito.mock(HistoryService.class);
+        DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
+        JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
+
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.<Object[]>any()))
+                .thenReturn(15L);
+
+        AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
+        AiQueryRequest request = new AiQueryRequest("How many records for last name Perez in country US with status INVALID?", LanguageEnum.EN);
+
+        AiQueryResponse response = service.processQuery(request);
+        assertNotNull(response);
+        assertEquals("RECORD_FILTER", response.getQueryCategory());
+        assertEquals(15.0, response.getNumericResult());
+    }
+
+    @Test
+    void testProcessQueryDatabaseExceptionFallback() {
+        HistoryService historyService = Mockito.mock(HistoryService.class);
+        DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
+        JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
+
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.<Object[]>any()))
+                .thenThrow(new RuntimeException("Database error"));
+
+        AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
+        AiQueryRequest request = new AiQueryRequest("How many records for name John?", LanguageEnum.EN);
+
+        AiQueryResponse response = service.processQuery(request);
+        assertNotNull(response);
+        assertEquals("RECORD_FILTER", response.getQueryCategory());
+        assertEquals(0.0, response.getNumericResult());
     }
 }
