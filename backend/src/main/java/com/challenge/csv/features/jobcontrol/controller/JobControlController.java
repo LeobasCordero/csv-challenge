@@ -1,5 +1,6 @@
 package com.challenge.csv.features.jobcontrol.controller;
 
+import com.challenge.csv.features.common.constants.MessageConstants;
 import com.challenge.csv.features.jobcontrol.dto.JobControlRequest;
 import com.challenge.csv.features.jobcontrol.service.JobControlService;
 import jakarta.validation.Valid;
@@ -41,7 +42,7 @@ public class JobControlController {
         return ResponseEntity.ok(Map.of(
                 "jobId", jobId,
                 "action", request.action().name(),
-                "status", "PROCESSED"
+                "status", MessageConstants.JOB_CONTROL_PROCESSED
         ));
     }
 }

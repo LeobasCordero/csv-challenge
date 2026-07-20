@@ -1,5 +1,6 @@
 package com.challenge.csv.features.generator;
 
+import com.challenge.csv.features.common.config.StorageProperties;
 import com.challenge.csv.features.generator.dto.GenerationRequest;
 import com.challenge.csv.features.generator.dto.JobResponse;
 import com.challenge.csv.features.generator.service.GeneratorService;
@@ -17,12 +18,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class GeneratorServiceTest {
 
     private JobRegistry jobRegistry;
+    private StorageProperties storageProperties;
     private GeneratorService generatorService;
 
     @BeforeEach
     void setUp() {
         jobRegistry = new JobRegistry();
-        generatorService = new GeneratorServiceImpl(jobRegistry);
+        storageProperties = new StorageProperties();
+        generatorService = new GeneratorServiceImpl(jobRegistry, storageProperties);
     }
 
     @Test

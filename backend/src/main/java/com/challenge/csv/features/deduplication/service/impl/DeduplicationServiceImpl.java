@@ -1,6 +1,5 @@
 package com.challenge.csv.features.deduplication.service.impl;
 
-import com.challenge.csv.features.common.util.FileNameUtils;
 import com.challenge.csv.features.deduplication.dto.DeduplicationRequest;
 import com.challenge.csv.features.deduplication.service.DeduplicationService;
 import com.challenge.csv.features.generator.dto.JobResponse;
@@ -31,8 +30,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Implementation of DeduplicationService utilizing Redis set lookup, ID DESC output sorting,
- * FileNameUtils helpers, and single try-catch blocks per method.
+ * Implementation of DeduplicationService utilizing Redis set lookup and ID DESC
+ * output sorting.
  */
 @Service
 public class DeduplicationServiceImpl implements DeduplicationService {
@@ -73,45 +72,24 @@ public class DeduplicationServiceImpl implements DeduplicationService {
         String timestamp = LocalDateTime.now().format(TIMESTAMP_FORMATTER);
         String targetExt = (request.targetFormat() != null && !request.targetFormat().isBlank())
                 ? request.targetFormat().toLowerCase()
-                : FileNameUtils.getExtension(request.fileName());
+                : getExtension(request.fileName());
 
-        String baseName = FileNameUtils.removeExtension(request.fileName());
-        String outputFileName = FileNameUtils.generateFileName(baseName, "DEDUPLICATED", timestamp, targetExt);
+        String outputFileName = removeExtension(request.fileName()) + "_DEDUPLICATED_" + timestamp + "." + targetExt;
         Path outputPath = Paths.get(STORAGE_DIR, outputFileName);
 
         String redisSetKey = "dedup:set:" + handle.getJobId();
         Set<String> inMemorySet = new HashSet<>();
+
         List<String> validRows = new ArrayList<>();
-
-        String headerLine = readUniqueRecordsFromFile(inputFile, redisSetKey, inMemorySet, validRows);
-        if (headerLine == null && validRows.isEmpty()) {
-            handle.setStatus(JobStatus.FAILED);
-            cleanupRedisSet(redisSetKey);
-            return;
-        }
-
-        // Sort output records by ID DESCENDING
-        validRows.sort(Comparator.comparing((String row) -> row.split(",")[0].trim()).reversed());
-
-        boolean writeSuccess = writeSortedOutputToFile(outputPath, headerLine, validRows);
-        if (writeSuccess) {
-            handle.setStatus(JobStatus.COMPLETED);
-            log.info("Deduplication completed. Filtered {} unique records into {}", validRows.size(), outputFileName);
-        } else {
-            handle.setStatus(JobStatus.FAILED);
-        }
-
-        cleanupRedisSet(redisSetKey);
-    }
-
-    private String readUniqueRecordsFromFile(File inputFile, String redisSetKey, Set<String> inMemorySet, List<String> validRows) {
         String headerLine = null;
+
         try (BufferedReader reader = new BufferedReader(new FileReader(inputFile))) {
             String line;
             boolean isHeader = true;
 
             while ((line = reader.readLine()) != null) {
-                if (line.isBlank()) continue;
+                if (line.isBlank())
+                    continue;
 
                 if (isHeader) {
                     headerLine = line;
@@ -128,28 +106,31 @@ public class DeduplicationServiceImpl implements DeduplicationService {
                     }
                 }
             }
-            return headerLine;
-        } catch (IOException e) {
-            log.error("Error reading input file for deduplication", e);
-            return null;
-        }
-    }
 
-    private boolean writeSortedOutputToFile(Path outputPath, String headerLine, List<String> validRows) {
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(outputPath.toFile()))) {
-            if (headerLine != null) {
-                writer.write(headerLine);
-                writer.newLine();
+            // Sort output records by ID DESCENDING
+            validRows.sort(Comparator.comparing((String row) -> row.split(",")[0].trim()).reversed());
+
+            // Write deduplicated sorted output file
+            try (BufferedWriter writer = new BufferedWriter(new FileWriter(outputPath.toFile()))) {
+                if (headerLine != null) {
+                    writer.write(headerLine);
+                    writer.newLine();
+                }
+                for (String row : validRows) {
+                    writer.write(row);
+                    writer.newLine();
+                }
+                writer.flush();
             }
-            for (String row : validRows) {
-                writer.write(row);
-                writer.newLine();
-            }
-            writer.flush();
-            return true;
+
+            handle.setStatus(JobStatus.COMPLETED);
+            log.info("Deduplication completed. Filtered {} unique records into {}", validRows.size(), outputFileName);
+
         } catch (IOException e) {
-            log.error("Error writing deduplicated output file", e);
-            return false;
+            log.error("Error during deduplication processing", e);
+            handle.setStatus(JobStatus.FAILED);
+        } finally {
+            cleanupRedisSet(redisSetKey);
         }
     }
 
@@ -169,5 +150,15 @@ public class DeduplicationServiceImpl implements DeduplicationService {
         } catch (Exception e) {
             log.debug("Failed to clean up Redis set: {}", e.getMessage());
         }
+    }
+
+    private String getExtension(String fileName) {
+        int dot = fileName.lastIndexOf('.');
+        return (dot == -1) ? "csv" : fileName.substring(dot + 1);
+    }
+
+    private String removeExtension(String fileName) {
+        int dot = fileName.lastIndexOf('.');
+        return (dot == -1) ? fileName : fileName.substring(0, dot);
     }
 }

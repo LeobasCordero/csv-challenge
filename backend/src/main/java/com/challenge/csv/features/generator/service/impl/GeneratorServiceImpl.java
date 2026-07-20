@@ -1,5 +1,9 @@
 package com.challenge.csv.features.generator.service.impl;
 
+import com.challenge.csv.features.common.config.StorageProperties;
+import com.challenge.csv.features.common.constants.AppConstants;
+import com.challenge.csv.features.common.constants.MessageConstants;
+import com.challenge.csv.features.common.model.FileStatus;
 import com.challenge.csv.features.common.util.FileNameUtils;
 import com.challenge.csv.features.generator.dto.GenerationRequest;
 import com.challenge.csv.features.generator.dto.JobResponse;
@@ -9,6 +13,7 @@ import com.challenge.csv.features.generator.service.GeneratorService;
 import com.challenge.csv.features.generator.util.GeneratorBufferUtils;
 import com.challenge.csv.features.generator.util.SyntheticDataCatalog;
 import com.challenge.csv.features.jobcontrol.model.JobStatus;
+import com.challenge.csv.features.jobcontrol.model.JobType;
 import com.challenge.csv.features.jobcontrol.registry.JobHandle;
 import com.challenge.csv.features.jobcontrol.registry.JobRegistry;
 import org.slf4j.Logger;
@@ -22,6 +27,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Random;
@@ -29,34 +35,36 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Refactored implementation of GeneratorService using data catalogs, helper utilities,
- * thread parking instead of Thread.sleep, and single try-catch blocks per method.
+ * Refactored implementation of GeneratorService using StorageProperties, MessageConstants,
+ * FileStatus and JobType Enums, dynamic System Instant timestamps, thread parking,
+ * and single try-catch blocks per method.
  */
 @Service
 public class GeneratorServiceImpl implements GeneratorService {
 
     private static final Logger log = LoggerFactory.getLogger(GeneratorServiceImpl.class);
-    private static final String STORAGE_DIR = ".temp_storage";
     private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd_HHmm");
     private static final String CSV_HEADER = "id,username,firstName,fatherLastName,motherLastName,email,age,gender,phoneNumber,countryCode,city,taxId,accountBalance,status,createdAt";
-    private static final long PAUSE_PARK_NANOS = 100_000_000L; // 100 milliseconds in nanos
+    private static final long PAUSE_PARK_NANOS = 100_000_000L;
 
     private final JobRegistry jobRegistry;
+    private final StorageProperties storageProperties;
 
-    public GeneratorServiceImpl(JobRegistry jobRegistry) {
+    public GeneratorServiceImpl(JobRegistry jobRegistry, StorageProperties storageProperties) {
         this.jobRegistry = jobRegistry;
+        this.storageProperties = storageProperties;
     }
 
     @Override
     public JobResponse generateDataset(GenerationRequest request) {
         String jobId = "gen-" + UUID.randomUUID().toString().substring(0, 8);
         long targetSizeBytes = (long) request.targetSizeMb() * 1024 * 1024;
-        JobHandle handle = new JobHandle(jobId, "DATASET_GENERATOR", targetSizeBytes);
+        JobHandle handle = new JobHandle(jobId, JobType.DATASET_GENERATOR, targetSizeBytes);
         jobRegistry.registerJob(handle);
 
         CompletableFuture.runAsync(() -> executeGeneration(handle, request, targetSizeBytes));
 
-        return new JobResponse(jobId, JobStatus.RUNNING.name(), "Dataset generation started in background");
+        return new JobResponse(jobId, JobStatus.RUNNING.name(), MessageConstants.DATASET_GENERATION_STARTED_BG);
     }
 
     private void executeGeneration(JobHandle handle, GenerationRequest request, long targetSizeBytes) {
@@ -64,14 +72,14 @@ public class GeneratorServiceImpl implements GeneratorService {
         String ext = request.fileFormat().toLowerCase();
         String baseName = "dataset_" + request.targetSizeMb() + "MB";
 
-        Path storagePath = Paths.get(STORAGE_DIR);
+        Path storagePath = Paths.get(storageProperties.getTempDir());
         boolean dirCreated = ensureStorageDirectoryExists(storagePath);
         if (!dirCreated) {
             handle.setStatus(JobStatus.FAILED);
             return;
         }
 
-        String inProgressName = FileNameUtils.generateFileName(baseName, "IN_PROGRESS", timestamp, ext);
+        String inProgressName = FileNameUtils.generateFileName(baseName, FileStatus.IN_PROGRESS, timestamp, ext);
         File inProgressFile = storagePath.resolve(inProgressName).toFile();
         int dynamicBufferSize = GeneratorBufferUtils.calculateDynamicBufferSize(request.targetSizeMb());
 
@@ -127,14 +135,14 @@ public class GeneratorServiceImpl implements GeneratorService {
 
             writer.flush();
             handle.setStatus(JobStatus.COMPLETED);
-            String completedName = FileNameUtils.generateFileName(baseName, "COMPLETED", timestamp, ext);
+            String completedName = FileNameUtils.generateFileName(baseName, FileStatus.COMPLETED, timestamp, ext);
             renameFile(inProgressFile, completedName);
             log.info("Dataset generation completed. Generated {} rows into {}", rowCount, completedName);
 
         } catch (IOException e) {
             log.error("Error during dataset generation for job {}", handle.getJobId(), e);
             handle.setStatus(JobStatus.FAILED);
-            String failedName = FileNameUtils.generateFileName(baseName, "FAILED", timestamp, ext);
+            String failedName = FileNameUtils.generateFileName(baseName, FileStatus.FAILED, timestamp, ext);
             renameFile(inProgressFile, failedName);
         }
     }
@@ -143,7 +151,7 @@ public class GeneratorServiceImpl implements GeneratorService {
         while (handle.isPaused()) {
             handle.parkWorkerNanos(PAUSE_PARK_NANOS);
             if (handle.isCancelled()) {
-                String cancelName = FileNameUtils.generateFileName(baseName, "CANCELLED", timestamp, ext);
+                String cancelName = FileNameUtils.generateFileName(baseName, FileStatus.CANCELLED, timestamp, ext);
                 renameFile(inProgressFile, cancelName);
                 return false;
             }
@@ -154,7 +162,7 @@ public class GeneratorServiceImpl implements GeneratorService {
     private void handleCancellation(BufferedWriter writer, File file, String baseName, String timestamp, String ext) throws IOException {
         log.info("Job generation cancelled");
         writer.flush();
-        String cancelName = FileNameUtils.generateFileName(baseName, "CANCELLED", timestamp, ext);
+        String cancelName = FileNameUtils.generateFileName(baseName, FileStatus.CANCELLED, timestamp, ext);
         renameFile(file, cancelName);
     }
 
@@ -177,7 +185,7 @@ public class GeneratorServiceImpl implements GeneratorService {
         String taxId = "TAX" + (100000 + random.nextInt(900000));
         double balance = Math.round((100.0 + random.nextDouble() * 9900.0) * 100.0) / 100.0;
         RecordStatus status = SyntheticDataCatalog.getRandomStatus(random);
-        String createdAt = "2026-07-20T10:00:00Z";
+        String createdAt = Instant.now().toString();
 
         return String.join(",", id, username, firstName, fatherLastName, motherLastName, email,
                 String.valueOf(age), gender.name(), phone, country, city, taxId,
@@ -189,7 +197,7 @@ public class GeneratorServiceImpl implements GeneratorService {
         return switch (corruptionType) {
             case 0 -> UUID.randomUUID() + ",corrupt_user_missing_fields";
             case 1 -> UUID.randomUUID() + ",user" + random.nextInt(1000) + ",John,Doe,Smith,invalid-email,invalid_age,M,+123,US,NY,TAX123,invalid_bal,ACTIVE,2026-01-01";
-            default -> "CORRUPT_RAW_STREAM_DATA_STRING_WITHOUT_DELIMITERS";
+            default -> AppConstants.CORRUPT_RAW_STREAM_DATA;
         };
     }
 

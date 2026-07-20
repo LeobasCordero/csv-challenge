@@ -1,6 +1,6 @@
 package com.challenge.csv.features.jobcontrol.service.impl;
 
-import com.challenge.csv.features.common.exception.GlobalExceptionHandler;
+import com.challenge.csv.features.common.constants.MessageConstants;
 import com.challenge.csv.features.jobcontrol.model.JobControlAction;
 import com.challenge.csv.features.jobcontrol.registry.JobRegistry;
 import com.challenge.csv.features.jobcontrol.service.JobControlService;
@@ -29,7 +29,7 @@ public class JobControlServiceImpl implements JobControlService {
         }
 
         if (!success) {
-            throw new IllegalArgumentException("Job ID " + jobId + " cannot be transitioned using action: " + action);
+            throw new IllegalArgumentException(String.format(MessageConstants.JOB_TRANSITION_FAILED, jobId, action));
         }
     }
 }

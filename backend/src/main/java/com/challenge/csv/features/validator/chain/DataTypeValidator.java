@@ -1,5 +1,7 @@
 package com.challenge.csv.features.validator.chain;
 
+import com.challenge.csv.features.common.constants.MessageConstants;
+
 import java.util.UUID;
 
 /**
@@ -13,24 +15,24 @@ public class DataTypeValidator extends ValidationHandler {
         try {
             UUID.fromString(tokens[0].trim());
         } catch (IllegalArgumentException e) {
-            return ValidationResult.invalid("Invalid UUID format for ID: " + tokens[0]);
+            return ValidationResult.invalid(String.format(MessageConstants.INVALID_UUID_FORMAT, tokens[0]));
         }
 
         // Validate Integer Age (index 6)
         try {
             int age = Integer.parseInt(tokens[6].trim());
             if (age < 0 || age > 150) {
-                return ValidationResult.invalid("Age out of valid range (0-150): " + age);
+                return ValidationResult.invalid(String.format(MessageConstants.AGE_OUT_OF_RANGE, age));
             }
         } catch (NumberFormatException e) {
-            return ValidationResult.invalid("Invalid numeric format for age: " + tokens[6]);
+            return ValidationResult.invalid(String.format(MessageConstants.INVALID_AGE_FORMAT, tokens[6]));
         }
 
         // Validate Double Account Balance (index 12)
         try {
             Double.parseDouble(tokens[12].trim());
         } catch (NumberFormatException e) {
-            return ValidationResult.invalid("Invalid numeric format for account balance: " + tokens[12]);
+            return ValidationResult.invalid(String.format(MessageConstants.INVALID_BALANCE_FORMAT, tokens[12]));
         }
 
         return checkNext(rawLine, tokens);

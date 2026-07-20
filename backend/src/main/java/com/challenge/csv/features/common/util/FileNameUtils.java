@@ -23,6 +23,10 @@ public final class FileNameUtils {
         return String.format("%s_%s_%s.%s", prefix, status, timestamp, ext);
     }
 
+    public static String generateFileName(String prefix, com.challenge.csv.features.common.model.FileStatus status, String timestamp, String extension) {
+        return generateFileName(prefix, status.name(), timestamp, extension);
+    }
+
     /**
      * Extracts file extension from file name.
      *
