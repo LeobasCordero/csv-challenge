@@ -40,7 +40,7 @@ class AiAssistantServiceTest {
         DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
         JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
 
-        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class), Mockito.anyVarargs()))
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class), (Object[]) Mockito.any()))
                 .thenReturn(12500.50);
 
         AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
@@ -75,7 +75,7 @@ class AiAssistantServiceTest {
         DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
         JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
 
-        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.anyVarargs()))
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), (Object[]) Mockito.any()))
                 .thenReturn(42L);
 
         AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
