@@ -66,6 +66,15 @@ public class JobHandle {
         }
     }
 
+    /**
+     * Non-sleeping pause synchronization using thread parking.
+     *
+     * @param nanos duration to park worker thread in nanoseconds
+     */
+    public void parkWorkerNanos(long nanos) {
+        java.util.concurrent.locks.LockSupport.parkNanos(nanos);
+    }
+
     public boolean isCancelled() {
         return cancelFlag.get();
     }

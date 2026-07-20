@@ -1,8 +1,13 @@
 package com.challenge.csv.features.generator.service.impl;
 
+import com.challenge.csv.features.common.util.FileNameUtils;
 import com.challenge.csv.features.generator.dto.GenerationRequest;
 import com.challenge.csv.features.generator.dto.JobResponse;
+import com.challenge.csv.features.generator.model.Gender;
+import com.challenge.csv.features.generator.model.RecordStatus;
 import com.challenge.csv.features.generator.service.GeneratorService;
+import com.challenge.csv.features.generator.util.GeneratorBufferUtils;
+import com.challenge.csv.features.generator.util.SyntheticDataCatalog;
 import com.challenge.csv.features.jobcontrol.model.JobStatus;
 import com.challenge.csv.features.jobcontrol.registry.JobHandle;
 import com.challenge.csv.features.jobcontrol.registry.JobRegistry;
@@ -24,7 +29,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Implementation of GeneratorService for background dataset synthesis with dynamic chunk buffers.
+ * Refactored implementation of GeneratorService using data catalogs, helper utilities,
+ * thread parking instead of Thread.sleep, and single try-catch blocks per method.
  */
 @Service
 public class GeneratorServiceImpl implements GeneratorService {
@@ -33,6 +39,7 @@ public class GeneratorServiceImpl implements GeneratorService {
     private static final String STORAGE_DIR = ".temp_storage";
     private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd_HHmm");
     private static final String CSV_HEADER = "id,username,firstName,fatherLastName,motherLastName,email,age,gender,phoneNumber,countryCode,city,taxId,accountBalance,status,createdAt";
+    private static final long PAUSE_PARK_NANOS = 100_000_000L; // 100 milliseconds in nanos
 
     private final JobRegistry jobRegistry;
 
@@ -56,52 +63,55 @@ public class GeneratorServiceImpl implements GeneratorService {
         String timestamp = LocalDateTime.now().format(TIMESTAMP_FORMATTER);
         String ext = request.fileFormat().toLowerCase();
         String baseName = "dataset_" + request.targetSizeMb() + "MB";
-        
+
         Path storagePath = Paths.get(STORAGE_DIR);
-        try {
-            if (!Files.exists(storagePath)) {
-                Files.createDirectories(storagePath);
-            }
-        } catch (IOException e) {
-            log.error("Failed to create storage directory", e);
+        boolean dirCreated = ensureStorageDirectoryExists(storagePath);
+        if (!dirCreated) {
             handle.setStatus(JobStatus.FAILED);
             return;
         }
 
-        File inProgressFile = storagePath.resolve(baseName + "_IN_PROGRESS_" + timestamp + "." + ext).toFile();
+        String inProgressName = FileNameUtils.generateFileName(baseName, "IN_PROGRESS", timestamp, ext);
+        File inProgressFile = storagePath.resolve(inProgressName).toFile();
+        int dynamicBufferSize = GeneratorBufferUtils.calculateDynamicBufferSize(request.targetSizeMb());
+
+        writeDatasetToFile(inProgressFile, dynamicBufferSize, targetSizeBytes, handle, request, baseName, timestamp, ext);
+    }
+
+    private boolean ensureStorageDirectoryExists(Path storagePath) {
+        try {
+            if (!Files.exists(storagePath)) {
+                Files.createDirectories(storagePath);
+            }
+            return true;
+        } catch (IOException e) {
+            log.error("Failed to create storage directory", e);
+            return false;
+        }
+    }
+
+    private void writeDatasetToFile(
+            File inProgressFile, int bufferSize, long targetSizeBytes,
+            JobHandle handle, GenerationRequest request,
+            String baseName, String timestamp, String ext
+    ) {
         Random random = new Random();
-
-        // Calculate dynamic chunk buffer size: larger datasets use larger buffer writes (up to 64KB per write block)
-        int dynamicBufferSize = Math.min(64 * 1024, Math.max(8 * 1024, request.targetSizeMb() * 1024));
-
         long currentSizeBytes = 0;
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(inProgressFile), dynamicBufferSize)) {
+
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(inProgressFile), bufferSize)) {
             writer.write(CSV_HEADER);
             writer.newLine();
             currentSizeBytes += CSV_HEADER.getBytes().length + 1;
 
             long rowCount = 0;
             while (currentSizeBytes < targetSizeBytes) {
-                // Check job control signals
                 if (handle.isCancelled()) {
-                    log.info("Job {} cancelled", handle.getJobId());
-                    writer.flush();
-                    renameFile(inProgressFile, baseName + "_CANCELLED_" + timestamp + "." + ext);
+                    handleCancellation(writer, inProgressFile, baseName, timestamp, ext);
                     return;
                 }
 
-                while (handle.isPaused()) {
-                    try {
-                        Thread.sleep(200);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        handle.setStatus(JobStatus.FAILED);
-                        return;
-                    }
-                    if (handle.isCancelled()) {
-                        renameFile(inProgressFile, baseName + "_CANCELLED_" + timestamp + "." + ext);
-                        return;
-                    }
+                if (!awaitPauseState(handle, inProgressFile, baseName, timestamp, ext)) {
+                    return;
                 }
 
                 boolean isInvalid = random.nextDouble() * 100 < request.invalidRecordPercentage();
@@ -117,46 +127,70 @@ public class GeneratorServiceImpl implements GeneratorService {
 
             writer.flush();
             handle.setStatus(JobStatus.COMPLETED);
-            renameFile(inProgressFile, baseName + "_COMPLETED_" + timestamp + "." + ext);
-            log.info("Dataset generation completed. Generated {} rows into {}", rowCount, inProgressFile.getName());
+            String completedName = FileNameUtils.generateFileName(baseName, "COMPLETED", timestamp, ext);
+            renameFile(inProgressFile, completedName);
+            log.info("Dataset generation completed. Generated {} rows into {}", rowCount, completedName);
 
         } catch (IOException e) {
             log.error("Error during dataset generation for job {}", handle.getJobId(), e);
             handle.setStatus(JobStatus.FAILED);
-            renameFile(inProgressFile, baseName + "_FAILED_" + timestamp + "." + ext);
+            String failedName = FileNameUtils.generateFileName(baseName, "FAILED", timestamp, ext);
+            renameFile(inProgressFile, failedName);
         }
+    }
+
+    private boolean awaitPauseState(JobHandle handle, File inProgressFile, String baseName, String timestamp, String ext) {
+        while (handle.isPaused()) {
+            handle.parkWorkerNanos(PAUSE_PARK_NANOS);
+            if (handle.isCancelled()) {
+                String cancelName = FileNameUtils.generateFileName(baseName, "CANCELLED", timestamp, ext);
+                renameFile(inProgressFile, cancelName);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void handleCancellation(BufferedWriter writer, File file, String baseName, String timestamp, String ext) throws IOException {
+        log.info("Job generation cancelled");
+        writer.flush();
+        String cancelName = FileNameUtils.generateFileName(baseName, "CANCELLED", timestamp, ext);
+        renameFile(file, cancelName);
     }
 
     private String generateRow(Random random, boolean isInvalid) {
         if (isInvalid) {
-            // Random corrupt/invalid row pattern
-            int corruptionType = random.nextInt(3);
-            return switch (corruptionType) {
-                case 0 -> UUID.randomUUID() + ",corrupt_user_missing_fields"; // Malformed column count
-                case 1 -> UUID.randomUUID() + ",user" + random.nextInt(1000) + ",John,Doe,Smith,invalid-email,invalid_age,M,+123,US,NY,TAX123,invalid_bal,ACTIVE,2026-01-01"; // Invalid data types
-                default -> "CORRUPT_RAW_STREAM_DATA_STRING_WITHOUT_DELIMITERS";
-            };
+            return generateCorruptRow(random);
         }
 
         String id = UUID.randomUUID().toString();
-        String username = "user_" + random.nextInt(10000);
-        String firstName = "User" + random.nextInt(500);
-        String fatherLastName = "Smith" + random.nextInt(500);
-        String motherLastName = "Johnson" + random.nextInt(500);
-        String email = username + "@example.com";
+        String firstName = SyntheticDataCatalog.getRandomFirstName(random);
+        String fatherLastName = SyntheticDataCatalog.getRandomLastName(random);
+        String motherLastName = SyntheticDataCatalog.getRandomLastName(random);
+        String username = (firstName + "." + fatherLastName + random.nextInt(1000)).toLowerCase();
+        String email = username + "@" + SyntheticDataCatalog.getRandomEmailDomain(random);
         int age = 18 + random.nextInt(62);
-        String gender = random.nextBoolean() ? "MALE" : "FEMALE";
+        Gender gender = SyntheticDataCatalog.getRandomGender(random);
         String phone = "+1555" + (1000000 + random.nextInt(9000000));
-        String country = "USA";
-        String city = "City" + random.nextInt(100);
+        String country = SyntheticDataCatalog.getRandomCountry(random);
+        String city = "City_" + random.nextInt(100);
         String taxId = "TAX" + (100000 + random.nextInt(900000));
         double balance = Math.round((100.0 + random.nextDouble() * 9900.0) * 100.0) / 100.0;
-        String status = "ACTIVE";
+        RecordStatus status = SyntheticDataCatalog.getRandomStatus(random);
         String createdAt = "2026-07-20T10:00:00Z";
 
         return String.join(",", id, username, firstName, fatherLastName, motherLastName, email,
-                String.valueOf(age), gender, phone, country, city, taxId,
-                String.valueOf(balance), status, createdAt);
+                String.valueOf(age), gender.name(), phone, country, city, taxId,
+                String.valueOf(balance), status.name(), createdAt);
+    }
+
+    private String generateCorruptRow(Random random) {
+        int corruptionType = random.nextInt(3);
+        return switch (corruptionType) {
+            case 0 -> UUID.randomUUID() + ",corrupt_user_missing_fields";
+            case 1 -> UUID.randomUUID() + ",user" + random.nextInt(1000) + ",John,Doe,Smith,invalid-email,invalid_age,M,+123,US,NY,TAX123,invalid_bal,ACTIVE,2026-01-01";
+            default -> "CORRUPT_RAW_STREAM_DATA_STRING_WITHOUT_DELIMITERS";
+        };
     }
 
     private void renameFile(File file, String newName) {
