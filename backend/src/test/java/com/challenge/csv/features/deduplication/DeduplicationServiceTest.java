@@ -5,17 +5,23 @@ import com.challenge.csv.features.deduplication.service.DeduplicationService;
 import com.challenge.csv.features.deduplication.service.impl.DeduplicationServiceImpl;
 import com.challenge.csv.features.generator.dto.JobResponse;
 import com.challenge.csv.features.jobcontrol.model.JobStatus;
+import com.challenge.csv.features.jobcontrol.registry.JobHandle;
 import com.challenge.csv.features.jobcontrol.registry.JobRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.data.redis.core.RedisTemplate;
 
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.when;
 
 class DeduplicationServiceTest {
 
@@ -43,5 +49,32 @@ class DeduplicationServiceTest {
         assertEquals(JobStatus.RUNNING.name(), response.status());
 
         assertTrue(jobRegistry.getJob(response.jobId()).isPresent());
+    }
+
+    @Test
+    void shouldProcessFileDeduplicationAndSorting() throws Exception {
+        Path tempDir = Paths.get(".temp_storage");
+        if (!Files.exists(tempDir)) {
+            Files.createDirectories(tempDir);
+        }
+
+        File sampleFile = tempDir.resolve("sample_dedup_test.csv").toFile();
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(sampleFile))) {
+            writer.write("id,username,firstName,fatherLastName,motherLastName,email,age,gender,phoneNumber,countryCode,city,taxId,accountBalance,status,createdAt\n");
+            writer.write("11111111-1111-1111-1111-111111111111,user1,John,S,M,j@ex.com,30,MALE,+155,USA,NY,T1,100,ACTIVE,2026-01-01\n");
+            writer.write("11111111-1111-1111-1111-111111111111,user1,John,S,M,j@ex.com,30,MALE,+155,USA,NY,T1,100,ACTIVE,2026-01-01\n"); // Duplicate
+            writer.write("99999999-9999-9999-9999-999999999999,user2,Jane,S,M,j2@ex.com,25,FEMALE,+155,USA,LA,T2,200,ACTIVE,2026-01-01\n");
+        }
+
+        DeduplicationRequest request = new DeduplicationRequest("sample_dedup_test.csv", "TXT");
+        JobResponse response = deduplicationService.deduplicateFile(request);
+
+        Thread.sleep(500);
+
+        JobHandle handle = jobRegistry.getJob(response.jobId()).orElseThrow();
+        assertEquals(JobStatus.COMPLETED, handle.getStatus());
+
+        // Clean up sample test file
+        sampleFile.delete();
     }
 }

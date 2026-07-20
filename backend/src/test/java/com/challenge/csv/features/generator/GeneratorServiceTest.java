@@ -5,12 +5,10 @@ import com.challenge.csv.features.generator.dto.JobResponse;
 import com.challenge.csv.features.generator.service.GeneratorService;
 import com.challenge.csv.features.generator.service.impl.GeneratorServiceImpl;
 import com.challenge.csv.features.jobcontrol.model.JobStatus;
+import com.challenge.csv.features.jobcontrol.registry.JobHandle;
 import com.challenge.csv.features.jobcontrol.registry.JobRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -28,8 +26,8 @@ class GeneratorServiceTest {
     }
 
     @Test
-    void shouldInitiateDatasetGenerationJob() {
-        GenerationRequest request = new GenerationRequest(1, 5.0, "CSV");
+    void shouldInitiateDatasetGenerationJob() throws Exception {
+        GenerationRequest request = new GenerationRequest(1, 10.0, "CSV");
 
         JobResponse response = generatorService.generateDataset(request);
 
@@ -39,5 +37,27 @@ class GeneratorServiceTest {
         assertEquals(JobStatus.RUNNING.name(), response.status());
 
         assertTrue(jobRegistry.getJob(response.jobId()).isPresent());
+
+        // Wait brief moment for background execution to run
+        Thread.sleep(500);
+
+        JobHandle handle = jobRegistry.getJob(response.jobId()).orElseThrow();
+        assertTrue(handle.getStatus() == JobStatus.RUNNING || handle.getStatus() == JobStatus.COMPLETED);
+    }
+
+    @Test
+    void shouldSupportCancellationDuringGeneration() throws Exception {
+        GenerationRequest request = new GenerationRequest(50, 0.0, "CSV");
+
+        JobResponse response = generatorService.generateDataset(request);
+        String jobId = response.jobId();
+
+        // Cancel job immediately
+        jobRegistry.cancelJob(jobId);
+
+        Thread.sleep(200);
+
+        JobHandle handle = jobRegistry.getJob(jobId).orElseThrow();
+        assertEquals(JobStatus.CANCELLED, handle.getStatus());
     }
 }
