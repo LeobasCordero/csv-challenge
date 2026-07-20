@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { API_BASE_URL } from '../../constants/appConstants';
+import { ERROR_MESSAGES } from '../../constants/errorConstants';
 import { useToast } from '../common/ToastContext';
 import { Bot, Send, ThumbsUp, ThumbsDown, Globe, Sparkles } from 'lucide-react';
 
@@ -71,7 +72,7 @@ export const AiAssistantScreen: React.FC = () => {
 
       setMessages(prev => [...prev, assistantMsg]);
     } catch (err: any) {
-      addToast('error', 'AI Query Error', err.message || 'Error executing AI assistant query.');
+      addToast('error', 'AI Query Error', err.message || ERROR_MESSAGES.AI_QUERY_FAILED);
     } finally {
       setIsLoading(false);
     }

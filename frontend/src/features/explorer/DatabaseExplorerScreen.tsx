@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { API_BASE_URL } from '../../constants/appConstants';
+import { ERROR_MESSAGES } from '../../constants/errorConstants';
 import { useToast } from '../common/ToastContext';
 import { Database, Search, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 
@@ -45,7 +46,7 @@ export const DatabaseExplorerScreen: React.FC = () => {
       setTotalElements(data.totalElements || 0);
       setTotalPages(data.totalPages || 0);
     } catch (err: any) {
-      addToast('error', 'Database Error', err.message || 'Error fetching records from PostgreSQL.');
+      addToast('error', 'Database Error', err.message || ERROR_MESSAGES.DATABASE_FETCH_FAILED);
     } finally {
       setIsLoading(false);
     }

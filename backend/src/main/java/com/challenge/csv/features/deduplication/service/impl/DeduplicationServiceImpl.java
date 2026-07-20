@@ -25,7 +25,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -42,7 +41,6 @@ import java.util.concurrent.CompletableFuture;
 public class DeduplicationServiceImpl implements DeduplicationService {
 
     private static final Logger log = LoggerFactory.getLogger(DeduplicationServiceImpl.class);
-    private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd_HHmm");
 
     private final RedisTemplate<String, String> redisTemplate;
     private final JobRegistry jobRegistry;
@@ -79,7 +77,7 @@ public class DeduplicationServiceImpl implements DeduplicationService {
             return;
         }
 
-        String timestamp = LocalDateTime.now().format(TIMESTAMP_FORMATTER);
+        String timestamp = LocalDateTime.now().format(AppConstants.FILE_TIMESTAMP_FORMATTER);
         String targetExt = (request.targetFormat() != null && !request.targetFormat().isBlank())
                 ? request.targetFormat().toLowerCase()
                 : FileNameUtils.getExtension(request.fileName());

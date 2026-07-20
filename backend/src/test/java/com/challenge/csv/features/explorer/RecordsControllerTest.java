@@ -15,14 +15,14 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
 
 class RecordsControllerTest {
 
     @Test
     void testGetRecords() {
         RecordsService service = Mockito.mock(RecordsService.class);
-        RecordDto dto = new RecordDto(1L, "user1", "John", "Doe", "Smith", "john@example.com", 30, "M", "123456", "US", "New York", "TAX1", new BigDecimal("100.00"), "VALID", LocalDateTime.now());
+        RecordDto dto = new RecordDto(1L, "user1", "John", "Doe", "Smith", "john@example.com", 30, "M", "123456", "US",
+                "New York", "TAX1", new BigDecimal("100.00"), "VALID", LocalDateTime.now());
         RecordsPageResponse pageResponse = new RecordsPageResponse(List.of(dto), 0, 20, 1L, 1);
 
         Mockito.when(service.getRecords(anyInt(), anyInt(), Mockito.nullable(String.class))).thenReturn(pageResponse);

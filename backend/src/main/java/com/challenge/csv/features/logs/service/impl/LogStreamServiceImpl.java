@@ -1,14 +1,13 @@
 package com.challenge.csv.features.logs.service.impl;
 
+import com.challenge.csv.features.common.constants.AppConstants;
 import com.challenge.csv.features.logs.dto.LogEntryDto;
 import com.challenge.csv.features.logs.dto.RedpandaMetricsDto;
 import com.challenge.csv.features.logs.service.LogStreamService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -20,14 +19,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class LogStreamServiceImpl implements LogStreamService {
 
     private final List<LogEntryDto> systemLogs = new CopyOnWriteArrayList<>();
-    private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     public LogStreamServiceImpl() {
         populateInitialLogs();
     }
 
     private void populateInitialLogs() {
-        String now = LocalDateTime.now().format(FORMATTER);
+        String now = LocalDateTime.now().format(AppConstants.LOG_TIMESTAMP_FORMATTER);
         systemLogs.add(new LogEntryDto(UUID.randomUUID().toString(), now, "INFO", "com.challenge.csv.Application", "Application started with Java 21 and Spring Boot 3.3"));
         systemLogs.add(new LogEntryDto(UUID.randomUUID().toString(), now, "INFO", "com.challenge.csv.features.orchestrator", "Orchestrator engine initialized with 5 processing strategies"));
         systemLogs.add(new LogEntryDto(UUID.randomUUID().toString(), now, "INFO", "com.challenge.csv.features.history", "Liquibase execution_history table synchronized successfully"));
@@ -48,7 +46,7 @@ public class LogStreamServiceImpl implements LogStreamService {
 
     @Override
     public RedpandaMetricsDto getRedpandaMetrics() {
-        String now = LocalDateTime.now().format(FORMATTER);
+        String now = LocalDateTime.now().format(AppConstants.LOG_TIMESTAMP_FORMATTER);
         List<LogEntryDto> recentEvents = List.of(
                 new LogEntryDto("rp-1", now, "INFO", "RedpandaProducer", "Published batch of 5,000 records to topic 'csv-records-ingestion'"),
                 new LogEntryDto("rp-2", now, "INFO", "RedpandaConsumer", "Worker-1 committed offset 450000 to PostgreSQL partition 0"),
