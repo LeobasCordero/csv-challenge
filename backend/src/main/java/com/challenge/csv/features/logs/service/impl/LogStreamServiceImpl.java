@@ -1,8 +1,9 @@
-package com.challenge.csv.features.logs.service;
+package com.challenge.csv.features.logs.service.impl;
 
 import com.challenge.csv.features.common.constants.AppConstants;
 import com.challenge.csv.features.logs.dto.LogEntryDto;
 import com.challenge.csv.features.logs.dto.RedpandaMetricsDto;
+import com.challenge.csv.features.logs.service.LogStreamService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;

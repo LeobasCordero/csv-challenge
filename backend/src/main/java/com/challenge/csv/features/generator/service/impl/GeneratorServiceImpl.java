@@ -75,7 +75,8 @@ public class GeneratorServiceImpl implements GeneratorService {
     private void executeGeneration(JobHandle handle, GenerationRequest request, long targetSizeBytes) {
         String timestamp = LocalDateTime.now().format(AppConstants.FILE_TIMESTAMP_FORMATTER);
         String ext = request.fileFormat().toLowerCase();
-        String baseName = "dataset_" + request.targetSizeMb() + "MB";
+        String prefix = (request.filePrefix() != null && !request.filePrefix().isBlank()) ? request.filePrefix() : "dataset";
+        String baseName = prefix + "_" + request.targetSizeMb() + "MB";
 
         Path storagePath = Paths.get(storageProperties.getTempDir());
         boolean dirCreated = ensureStorageDirectoryExists(storagePath);

@@ -19,6 +19,12 @@ public record GenerationRequest(
         Double invalidRecordPercentage,
 
         @NotNull(message = "File format is required")
-        @Pattern(regexp = "^(CSV|TXT)$", message = "File format must be CSV or TXT")
-        String fileFormat
-) {}
+        @Pattern(regexp = "^(?i)(CSV|TXT)$", message = "File format must be CSV or TXT")
+        String fileFormat,
+
+        String filePrefix
+) {
+    public GenerationRequest(Integer targetSizeMb, Double invalidRecordPercentage, String fileFormat) {
+        this(targetSizeMb, invalidRecordPercentage, fileFormat, "dataset");
+    }
+}
