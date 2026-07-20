@@ -2,13 +2,15 @@ package com.challenge.csv.features.aiassistant.dto;
 
 import com.challenge.csv.features.aiassistant.model.LanguageEnum;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 /**
- * Data Transfer Object for AI Assistant natural language database queries.
+ * Data Transfer Object for AI Assistant natural language database queries with prompt size limits.
  */
 public class AiQueryRequest {
 
     @NotBlank(message = "Prompt must not be blank")
+    @Size(max = 500, message = "Prompt length must not exceed 500 characters")
     private String prompt;
 
     private LanguageEnum language = LanguageEnum.EN;
