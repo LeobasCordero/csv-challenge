@@ -113,41 +113,50 @@ public class GeneratorServiceImpl implements GeneratorService {
     ) {
         Random random = new Random();
         long currentSizeBytes = 0;
+        long rowCount = 0;
 
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(inProgressFile), bufferSize)) {
-            writer.write(CSV_HEADER);
-            writer.newLine();
-            currentSizeBytes += CSV_HEADER.getBytes().length + 1;
-
-            long rowCount = 0;
-            while (currentSizeBytes < targetSizeBytes) {
-                if (handle.isCancelled()) {
-                    handleCancellation(writer, inProgressFile, baseName, timestamp, ext);
-                    return;
-                }
-
-                if (!awaitPauseState(handle, inProgressFile, baseName, timestamp, ext)) {
-                    return;
-                }
-
-                boolean isInvalid = random.nextDouble() * 100 < request.invalidRecordPercentage();
-                String row = generateRow(random, isInvalid);
-                writer.write(row);
+        try {
+            try (BufferedWriter writer = new BufferedWriter(new FileWriter(inProgressFile), bufferSize)) {
+                writer.write(CSV_HEADER);
                 writer.newLine();
+                currentSizeBytes += CSV_HEADER.getBytes().length + 1;
 
-                long rowBytes = row.getBytes().length + 1;
-                currentSizeBytes += rowBytes;
-                handle.addProcessed(rowBytes);
-                rowCount++;
+                while (currentSizeBytes < targetSizeBytes) {
+                    if (handle.isCancelled()) {
+                        log.info("Job generation cancelled");
+                        writer.flush();
+                        break;
+                    }
+
+                    while (handle.isPaused() && !handle.isCancelled()) {
+                        handle.parkWorkerNanos(PAUSE_PARK_NANOS);
+                    }
+
+                    boolean isInvalid = random.nextDouble() * 100 < request.invalidRecordPercentage();
+                    String row = generateRow(random, isInvalid);
+                    writer.write(row);
+                    writer.newLine();
+
+                    long rowBytes = row.getBytes().length + 1;
+                    currentSizeBytes += rowBytes;
+                    handle.addProcessed(rowBytes);
+                    rowCount++;
+                }
+
+                writer.flush();
             }
 
-            writer.flush();
-            handle.setStatus(JobStatus.COMPLETED);
-            String completedName = FileNameUtils.generateFileName(baseName, FileStatus.COMPLETED, timestamp, ext);
-            renameFile(inProgressFile, completedName);
-            log.info("Dataset generation completed. Generated {} rows into {}", rowCount, completedName);
-            if (logStreamService != null) {
-                logStreamService.addLog("INFO", "com.challenge.csv.features.generator", "Dataset generation completed. Generated " + rowCount + " rows into " + completedName);
+            if (handle.isCancelled()) {
+                String cancelName = FileNameUtils.generateFileName(baseName, FileStatus.CANCELLED, timestamp, ext);
+                renameFile(inProgressFile, cancelName);
+            } else {
+                handle.setStatus(JobStatus.COMPLETED);
+                String completedName = FileNameUtils.generateFileName(baseName, FileStatus.COMPLETED, timestamp, ext);
+                renameFile(inProgressFile, completedName);
+                log.info("Dataset generation completed. Generated {} rows into {}", rowCount, completedName);
+                if (logStreamService != null) {
+                    logStreamService.addLog("INFO", "com.challenge.csv.features.generator", "Dataset generation completed. Generated " + rowCount + " rows into " + completedName);
+                }
             }
 
         } catch (IOException e) {
@@ -159,25 +168,6 @@ public class GeneratorServiceImpl implements GeneratorService {
                 logStreamService.addLog("ERROR", "com.challenge.csv.features.generator", "Failed to generate dataset for job " + handle.getJobId());
             }
         }
-    }
-
-    private boolean awaitPauseState(JobHandle handle, File inProgressFile, String baseName, String timestamp, String ext) {
-        while (handle.isPaused()) {
-            handle.parkWorkerNanos(PAUSE_PARK_NANOS);
-            if (handle.isCancelled()) {
-                String cancelName = FileNameUtils.generateFileName(baseName, FileStatus.CANCELLED, timestamp, ext);
-                renameFile(inProgressFile, cancelName);
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private void handleCancellation(BufferedWriter writer, File file, String baseName, String timestamp, String ext) throws IOException {
-        log.info("Job generation cancelled");
-        writer.flush();
-        String cancelName = FileNameUtils.generateFileName(baseName, FileStatus.CANCELLED, timestamp, ext);
-        renameFile(file, cancelName);
     }
 
     private String generateRow(Random random, boolean isInvalid) {
@@ -217,10 +207,12 @@ public class GeneratorServiceImpl implements GeneratorService {
 
     private void renameFile(File file, String newName) {
         if (file.exists()) {
-            File target = new File(file.getParent(), newName);
-            boolean renamed = file.renameTo(target);
-            if (!renamed) {
-                log.warn("Could not rename dataset file {} to {}", file.getName(), newName);
+            try {
+                Path targetPath = file.toPath().getParent().resolve(newName);
+                Files.move(file.toPath(), targetPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                log.info("Successfully renamed dataset file {} to {}", file.getName(), newName);
+            } catch (IOException e) {
+                log.warn("Could not rename dataset file {} to {}: {}", file.getName(), newName, e.getMessage());
             }
         }
     }
