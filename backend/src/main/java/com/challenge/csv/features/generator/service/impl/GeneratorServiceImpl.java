@@ -6,7 +6,7 @@ import com.challenge.csv.features.generator.service.GeneratorService;
 import com.challenge.csv.features.jobcontrol.model.JobStatus;
 import com.challenge.csv.features.jobcontrol.registry.JobHandle;
 import com.challenge.csv.features.jobcontrol.registry.JobRegistry;
-import org.slf me.Logger;
+import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
