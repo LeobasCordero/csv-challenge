@@ -40,7 +40,7 @@ class AiAssistantServiceTest {
         DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
         JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
 
-        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class), (Object[]) Mockito.any()))
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class), Mockito.any(Object[].class)))
                 .thenReturn(12500.50);
 
         AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
@@ -70,12 +70,28 @@ class AiAssistantServiceTest {
     }
 
     @Test
+    void testProcessQuerySizeConversionRecords() {
+        HistoryService historyService = Mockito.mock(HistoryService.class);
+        DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
+        JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
+
+        AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
+        AiQueryRequest request = new AiQueryRequest("¿A cuántos MB equivalen 500000 registros?", LanguageEnum.ES);
+
+        AiQueryResponse response = service.processQuery(request);
+        assertNotNull(response);
+        assertEquals("DATA_SIZE_CONVERSION", response.getQueryCategory());
+        assertNotNull(response.getNumericResult());
+        assertTrue(response.getAnswer().contains("500000 registros equivalen"));
+    }
+
+    @Test
     void testProcessQueryRecordFilter() {
         HistoryService historyService = Mockito.mock(HistoryService.class);
         DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
         JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
 
-        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), (Object[]) Mockito.any()))
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.any(Object[].class)))
                 .thenReturn(42L);
 
         AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
