@@ -1,0 +1,81 @@
+package com.challenge.csv.features.orchestrator.handler.impl;
+
+import com.challenge.csv.features.jobcontrol.registry.JobHandle;
+import com.challenge.csv.features.orchestrator.handler.StrategyHandler;
+import com.challenge.csv.features.orchestrator.model.StrategyEnum;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
+/**
+ * Strategy 4: External process pipeline execution via ProcessBuilder with Java process fallback for non-POSIX environments.
+ */
+@Component
+public class UnixShellStrategyHandler implements StrategyHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(UnixShellStrategyHandler.class);
+
+    @Override
+    public boolean supports(StrategyEnum strategy) {
+        return StrategyEnum.STRATEGY_4_UNIX_SHELL.equals(strategy);
+    }
+
+    @Override
+    public long execute(JobHandle handle, String filePath, int batchSize) throws Exception {
+        Path path = Paths.get(filePath);
+        if (!Files.exists(path)) {
+            throw new IllegalArgumentException("File does not exist: " + filePath);
+        }
+
+        boolean processStarted = false;
+        long count = 0;
+
+        // Try executing shell command if bash is available
+        boolean isPosix = !System.getProperty("os.name").toLowerCase().contains("win");
+        if (isPosix) {
+            try {
+                ProcessBuilder pb = new ProcessBuilder("bash", "-c", "wc -l < " + filePath);
+                pb.redirectErrorStream(true);
+                Process process = pb.start();
+                try (BufferedReader br = process.getInputStream().newBufferedReader()) {
+                    String line = br.readLine();
+                    if (line != null && line.trim().matches("\\d+")) {
+                        count = Math.max(0, Long.parseLong(line.trim()) - 1);
+                        handle.addProcessed(count);
+                        processStarted = true;
+                    }
+                }
+                process.waitFor();
+            } catch (Exception e) {
+                log.warn("Unix process execution failed, executing Java process runner fallback: {}", e.getMessage());
+            }
+        }
+
+        if (!processStarted) {
+            // Java Process Runner Fallback
+            try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+                String header = reader.readLine(); // skip header
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (handle.isCancelled()) {
+                        break;
+                    }
+                    while (handle.isPaused() && !handle.isCancelled()) {
+                        handle.parkWorkerNanos(100_000_000L);
+                    }
+                    count++;
+                    handle.incrementProcessed();
+                }
+            }
+        }
+
+        return count;
+    }
+}
