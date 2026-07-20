@@ -49,7 +49,7 @@ public class PgCopyStrategyHandler implements StrategyHandler {
         try (Connection conn = dataSource.getConnection();
              BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
 
-            String header = reader.readLine(); // skip header if present
+            reader.readLine(); // skip header if present
             boolean isPostgres = false;
             CopyManager copyManager = null;
 

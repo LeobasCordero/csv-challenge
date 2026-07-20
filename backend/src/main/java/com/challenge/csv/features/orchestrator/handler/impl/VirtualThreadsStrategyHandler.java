@@ -39,7 +39,7 @@ public class VirtualThreadsStrategyHandler implements StrategyHandler {
         try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8);
              ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
 
-            String header = reader.readLine(); // skip header
+            reader.readLine(); // skip header
             List<String> batch = new ArrayList<>(batchSize);
             List<Future<?>> futures = new ArrayList<>();
             String line;
