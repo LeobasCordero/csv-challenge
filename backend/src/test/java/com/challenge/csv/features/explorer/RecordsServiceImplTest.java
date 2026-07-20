@@ -36,7 +36,7 @@ class RecordsServiceImplTest {
     void testGetRecordsWithoutSearch() {
         when(jdbcTemplate.queryForObject(anyString(), eq(Long.class))).thenReturn(100L);
 
-        RecordDto dummyDto = new RecordDto(1L, "user", "F", "L1", "L2", "e@m.com", 25, "M", "123", "MX", "CDMX", "TAX",
+        RecordDto dummyDto = new RecordDto("1", "user", "F", "L1", "L2", "e@m.com", 25, "M", "123", "MX", "CDMX", "TAX",
                 BigDecimal.TEN, "VALID", LocalDateTime.now());
         when(jdbcTemplate.query(anyString(), ArgumentMatchers.<RowMapper<RecordDto>>any(), anyInt(), anyInt()))
                 .thenReturn(List.of(dummyDto));
@@ -54,7 +54,7 @@ class RecordsServiceImplTest {
         when(jdbcTemplate.queryForObject(anyString(), eq(Long.class), anyString(), anyString(), anyString(),
                 anyString())).thenReturn(1L);
 
-        RecordDto dummyDto = new RecordDto(2L, "pedro", "Pedro", "G", "M", "p@m.com", 30, "M", "555", "US", "LA",
+        RecordDto dummyDto = new RecordDto("2", "pedro", "Pedro", "G", "M", "p@m.com", 30, "M", "555", "US", "LA",
                 "TAX2", BigDecimal.ONE, "VALID", LocalDateTime.now());
         when(jdbcTemplate.query(anyString(), ArgumentMatchers.<RowMapper<RecordDto>>any(), anyString(), anyString(),
                 anyString(), anyString(), anyInt(), anyInt()))

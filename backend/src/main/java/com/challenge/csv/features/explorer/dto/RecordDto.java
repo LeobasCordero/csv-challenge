@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
  * Data Transfer Object for database explorer CSV record data.
  */
 public record RecordDto(
-        Long id,
+        String id,
         String username,
         String firstName,
         String fatherLastName,

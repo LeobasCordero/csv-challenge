@@ -66,7 +66,7 @@ public class RecordsServiceImpl implements RecordsService {
         LocalDateTime createdAt = ts != null ? ts.toLocalDateTime() : null;
 
         return new RecordDto(
-                rs.getLong("id"),
+                rs.getString("id"),
                 rs.getString("username"),
                 rs.getString("first_name"),
                 rs.getString("father_last_name"),

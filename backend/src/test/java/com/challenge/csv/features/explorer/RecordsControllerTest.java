@@ -21,7 +21,7 @@ class RecordsControllerTest {
     @Test
     void testGetRecords() {
         RecordsService service = Mockito.mock(RecordsService.class);
-        RecordDto dto = new RecordDto(1L, "user1", "John", "Doe", "Smith", "john@example.com", 30, "M", "123456", "US",
+        RecordDto dto = new RecordDto("1", "user1", "John", "Doe", "Smith", "john@example.com", 30, "M", "123456", "US",
                 "New York", "TAX1", new BigDecimal("100.00"), "VALID", LocalDateTime.now());
         RecordsPageResponse pageResponse = new RecordsPageResponse(List.of(dto), 0, 20, 1L, 1);
 
