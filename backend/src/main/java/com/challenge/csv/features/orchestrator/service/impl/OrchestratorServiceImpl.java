@@ -58,7 +58,7 @@ public class OrchestratorServiceImpl implements OrchestratorService {
         JobHandle handle = new JobHandle(jobId, JobType.STRATEGY_EXECUTION, 0);
         jobRegistry.registerJob(handle);
 
-        Path storageDir = Paths.get(storageProperties.getLocation());
+        Path storageDir = Paths.get(storageProperties.getTempDir());
         Path targetPath = storageDir.resolve(request.getFileName());
 
         CompletableFuture.runAsync(() -> {

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -44,7 +45,7 @@ public class UnixShellStrategyHandler implements StrategyHandler {
                 ProcessBuilder pb = new ProcessBuilder("bash", "-c", "wc -l < " + filePath);
                 pb.redirectErrorStream(true);
                 Process process = pb.start();
-                try (BufferedReader br = process.getInputStream().newBufferedReader()) {
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
                     String line = br.readLine();
                     if (line != null && line.trim().matches("\\d+")) {
                         count = Math.max(0, Long.parseLong(line.trim()) - 1);
