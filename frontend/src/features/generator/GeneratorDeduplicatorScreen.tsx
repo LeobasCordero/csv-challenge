@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { API_BASE_URL, DEFAULT_FILE_SIZE_MB, DEFAULT_INVALID_RECORD_PERCENTAGE } from '../../constants/appConstants';
+import { API_BASE_URL, STORAGE_DIR, DEFAULT_FILE_SIZE_MB, DEFAULT_INVALID_RECORD_PERCENTAGE } from '../../constants/appConstants';
+import { ERROR_MESSAGES } from '../../constants/errorConstants';
 import { FileFormatEnum } from '../../enums/strategyEnum';
 import { useToast } from '../common/ToastContext';
 import { Cpu, FileSpreadsheet, Play, CheckCircle } from 'lucide-react';
@@ -16,7 +17,7 @@ export const GeneratorDeduplicatorScreen: React.FC = () => {
   const [generatedFileResult, setGeneratedFileResult] = useState<string | null>(null);
 
   // Deduplicator state
-  const [dedupTargetFile, setDedupTargetFile] = useState<string>('dataset_1GB_COMPLETED_20260720_1200.csv');
+  const [dedupTargetFile, setDedupTargetFile] = useState<string>(`${STORAGE_DIR}/dataset_1GB_COMPLETED_20260720_1200.csv`);
   const [isDeduplicating, setIsDeduplicating] = useState<boolean>(false);
   const [dedupResultFile, setDedupResultFile] = useState<string | null>(null);
 
@@ -41,11 +42,11 @@ export const GeneratorDeduplicatorScreen: React.FC = () => {
 
       const data = await res.json();
       const dateStr = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 13);
-      const generatedName = `.temp_storage/${filePrefix}_${sizeMb}MB_PENDING_${dateStr}.${fileFormat.toLowerCase()}`;
+      const generatedName = `${STORAGE_DIR}/${filePrefix}_${sizeMb}MB_PENDING_${dateStr}.${fileFormat.toLowerCase()}`;
       setGeneratedFileResult(generatedName);
       addToast('success', 'Generator Task Started', `Job ID ${data.jobId} created.`);
     } catch (err: any) {
-      addToast('error', 'Generation Error', err.message || 'Error triggering generator.');
+      addToast('error', 'Generation Error', err.message || ERROR_MESSAGES.GENERATOR_FAILED);
     } finally {
       setIsGenerating(false);
     }
@@ -73,7 +74,7 @@ export const GeneratorDeduplicatorScreen: React.FC = () => {
       setDedupResultFile(cleanedName);
       addToast('success', 'Deduplication Completed', `Cleaned dataset exported for job ${data.jobId}`);
     } catch (err: any) {
-      addToast('error', 'Deduplication Error', err.message || 'Error cleaning file.');
+      addToast('error', 'Deduplication Error', err.message || ERROR_MESSAGES.DEDUPLICATION_FAILED);
     } finally {
       setIsDeduplicating(false);
     }

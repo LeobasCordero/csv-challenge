@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { StrategyEnum, JobStatusEnum } from '../../enums/strategyEnum';
-import { API_BASE_URL } from '../../constants/appConstants';
+import { API_BASE_URL, STORAGE_DIR } from '../../constants/appConstants';
+import { ERROR_MESSAGES } from '../../constants/errorConstants';
 import { useToast } from '../common/ToastContext';
 import { Terminal, Cpu, Play, Clock } from 'lucide-react';
 
@@ -16,7 +17,7 @@ interface ResultItem {
 export const AlternativeTechniquesScreen: React.FC = () => {
   const { addToast } = useToast();
   const [selectedStrategy, setSelectedStrategy] = useState<StrategyEnum>(StrategyEnum.STRATEGY_4_UNIX_SHELL);
-  const [fileName, setFileName] = useState<string>('dataset_1GB_PENDING_20260720_1200.csv');
+  const [fileName, setFileName] = useState<string>(`${STORAGE_DIR}/dataset_1GB_PENDING_20260720_1200.csv`);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [historyResults, setHistoryResults] = useState<ResultItem[]>([]);
 
@@ -76,7 +77,7 @@ export const AlternativeTechniquesScreen: React.FC = () => {
       }, 3000);
 
     } catch (err: any) {
-      addToast('error', 'Execution Error', err.message || 'Error triggering alternative strategy.');
+      addToast('error', 'Execution Error', err.message || ERROR_MESSAGES.ALTERNATIVE_STRATEGY_FAILED);
       setIsRunning(false);
     }
   };

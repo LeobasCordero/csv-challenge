@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { API_BASE_URL } from '../../constants/appConstants';
+import { ERROR_MESSAGES } from '../../constants/errorConstants';
 import { StrategyEnum } from '../../enums/strategyEnum';
 import { useToast } from '../common/ToastContext';
 import { History, RefreshCw } from 'lucide-react';
@@ -38,7 +39,7 @@ export const ExecutionHistoryScreen: React.FC = () => {
       const data = await res.json();
       setHistoryList(data || []);
     } catch (err: any) {
-      addToast('error', 'History Error', err.message || 'Unable to load execution history.');
+      addToast('error', 'History Error', err.message || ERROR_MESSAGES.HISTORY_FETCH_FAILED);
     } finally {
       setIsLoading(false);
     }

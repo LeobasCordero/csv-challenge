@@ -29,7 +29,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -43,7 +42,6 @@ import java.util.concurrent.CompletableFuture;
 public class GeneratorServiceImpl implements GeneratorService {
 
     private static final Logger log = LoggerFactory.getLogger(GeneratorServiceImpl.class);
-    private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd_HHmm");
     private static final String CSV_HEADER = "id,username,firstName,fatherLastName,motherLastName,email,age,gender,phoneNumber,countryCode,city,taxId,accountBalance,status,createdAt";
     private static final long PAUSE_PARK_NANOS = 100_000_000L;
 
@@ -68,7 +66,7 @@ public class GeneratorServiceImpl implements GeneratorService {
     }
 
     private void executeGeneration(JobHandle handle, GenerationRequest request, long targetSizeBytes) {
-        String timestamp = LocalDateTime.now().format(TIMESTAMP_FORMATTER);
+        String timestamp = LocalDateTime.now().format(AppConstants.FILE_TIMESTAMP_FORMATTER);
         String ext = request.fileFormat().toLowerCase();
         String baseName = "dataset_" + request.targetSizeMb() + "MB";
 

@@ -1,7 +1,9 @@
 package com.challenge.csv.features.common.constants;
 
+import java.time.format.DateTimeFormatter;
+
 /**
- * System-wide constants.
+ * System-wide constants and shared formatters.
  */
 public final class AppConstants {
 
@@ -14,6 +16,11 @@ public final class AppConstants {
     public static final int MIN_FILE_SIZE_MB = 1024;
 
     public static final String DATE_FORMAT_PATTERN = "yyyyMMdd_HHmm";
+    public static final String LOG_DATE_FORMAT_PATTERN = "yyyy-MM-dd HH:mm:ss";
+
+    public static final DateTimeFormatter FILE_TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern(DATE_FORMAT_PATTERN);
+    public static final DateTimeFormatter LOG_TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern(LOG_DATE_FORMAT_PATTERN);
+
     public static final String CORRUPT_RAW_STREAM_DATA = "CORRUPT_RAW_STREAM_DATA_STRING_WITHOUT_DELIMITERS";
 
     private AppConstants() {
