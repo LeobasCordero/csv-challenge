@@ -65,4 +65,10 @@ class GeneratorServiceTest {
         JobHandle handle = jobRegistry.getJob(jobId).orElseThrow();
         assertEquals(JobStatus.CANCELLED, handle.getStatus());
     }
+
+    @Test
+    void shouldRetrieveAvailableFiles() {
+        java.util.List<String> files = generatorService.getAvailableFiles();
+        assertNotNull(files);
+    }
 }

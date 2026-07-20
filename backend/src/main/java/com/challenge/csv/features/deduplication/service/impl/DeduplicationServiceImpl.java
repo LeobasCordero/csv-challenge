@@ -81,7 +81,7 @@ public class DeduplicationServiceImpl implements DeduplicationService {
         return new JobResponse(jobId, JobStatus.RUNNING.name(), MessageConstants.DEDUPLICATION_STARTED_BG);
     }
 
-    private void executeDeduplication(JobHandle handle, DeduplicationRequest request) {
+    public void executeDeduplication(JobHandle handle, DeduplicationRequest request) {
         long startMs = System.currentTimeMillis();
         String cleanFileName = Paths.get(request.fileName()).getFileName().toString();
         Path inputPath = Paths.get(storageProperties.getTempDir(), cleanFileName);
@@ -181,7 +181,7 @@ public class DeduplicationServiceImpl implements DeduplicationService {
                 historyService.recordExecution(historyDto);
             }
 
-        } catch (IOException e) {
+        } catch (Exception e) {
             log.error("Error during deduplication processing", e);
             handle.setStatus(JobStatus.FAILED);
             if (logStreamService != null) {
@@ -194,12 +194,16 @@ public class DeduplicationServiceImpl implements DeduplicationService {
 
     private boolean isUniqueRecord(String redisSetKey, String recordId, Set<String> fallbackSet) {
         try {
-            Long added = redisTemplate.opsForSet().add(redisSetKey, recordId);
-            return added != null && added > 0;
+            if (redisTemplate != null && redisTemplate.opsForSet() != null) {
+                Long added = redisTemplate.opsForSet().add(redisSetKey, recordId);
+                if (added != null) {
+                    return added > 0;
+                }
+            }
         } catch (Exception e) {
             log.debug("Redis operation unavailable, using in-memory set fallback: {}", e.getMessage());
-            return fallbackSet.add(recordId);
         }
+        return fallbackSet.add(recordId);
     }
 
     private void cleanupRedisSet(String redisSetKey) {

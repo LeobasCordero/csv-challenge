@@ -36,6 +36,7 @@ class DeduplicationServiceTest {
     void setUp() {
         redisTemplate = Mockito.mock(RedisTemplate.class);
         jobRegistry = new JobRegistry();
+        storageProperties = new StorageProperties();
         com.challenge.csv.features.logs.service.LogStreamService logStreamService = Mockito.mock(com.challenge.csv.features.logs.service.LogStreamService.class);
         com.challenge.csv.features.history.service.HistoryService historyService = Mockito.mock(com.challenge.csv.features.history.service.HistoryService.class);
         deduplicationService = new DeduplicationServiceImpl(redisTemplate, jobRegistry, storageProperties, logStreamService, historyService);
@@ -57,7 +58,8 @@ class DeduplicationServiceTest {
 
     @Test
     void shouldProcessFileDeduplicationAndSorting() throws Exception {
-        Path tempDir = Paths.get(".temp_storage");
+        String dirPath = (storageProperties != null && storageProperties.getTempDir() != null) ? storageProperties.getTempDir() : ".temp_storage";
+        Path tempDir = Paths.get(dirPath);
         if (!Files.exists(tempDir)) {
             Files.createDirectories(tempDir);
         }
@@ -73,12 +75,23 @@ class DeduplicationServiceTest {
         DeduplicationRequest request = new DeduplicationRequest("sample_dedup_test.csv", "TXT");
         JobResponse response = deduplicationService.deduplicateFile(request);
 
-        Thread.sleep(500);
-
         JobHandle handle = jobRegistry.getJob(response.jobId()).orElseThrow();
+        ((DeduplicationServiceImpl) deduplicationService).executeDeduplication(handle, request);
+
         assertEquals(JobStatus.COMPLETED, handle.getStatus());
 
         // Clean up sample test file
         sampleFile.delete();
+    }
+
+    @Test
+    void shouldHandleMissingFileDeduplication() {
+        DeduplicationRequest request = new DeduplicationRequest("non_existent_file_9999.csv", "CSV");
+        JobResponse response = deduplicationService.deduplicateFile(request);
+
+        JobHandle handle = jobRegistry.getJob(response.jobId()).orElseThrow();
+        ((DeduplicationServiceImpl) deduplicationService).executeDeduplication(handle, request);
+
+        assertEquals(JobStatus.FAILED, handle.getStatus());
     }
 }

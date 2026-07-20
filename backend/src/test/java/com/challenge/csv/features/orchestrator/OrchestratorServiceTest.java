@@ -37,6 +37,7 @@ class OrchestratorServiceTest {
                 List.of(handler), jobRegistry, historyService, properties
         );
 
+        java.nio.file.Files.writeString(tempDir.resolve("dataset.csv"), "id,username\n1,user\n");
         OrchestrationRequest request = new OrchestrationRequest("dataset.csv", StrategyEnum.STRATEGY_1_PG_COPY, 1000);
         OrchestrationResponse response = service.executeStrategy(request);
 
@@ -64,6 +65,7 @@ class OrchestratorServiceTest {
                 List.of(handler), jobRegistry, historyService, properties
         );
 
+        java.nio.file.Files.writeString(tempDir.resolve("fail_dataset.csv"), "id,username\n1,user\n");
         OrchestrationRequest request = new OrchestrationRequest("fail_dataset.csv", StrategyEnum.STRATEGY_2_VIRTUAL_THREADS, 1000);
         OrchestrationResponse response = service.executeStrategy(request);
 

@@ -47,4 +47,13 @@ class GeneratorControllerTest {
                 .andExpect(jsonPath("$.jobId").value("gen-123"))
                 .andExpect(jsonPath("$.status").value("RUNNING"));
     }
+
+    @Test
+    void shouldReturnAvailableFiles() throws Exception {
+        when(generatorService.getAvailableFiles()).thenReturn(java.util.List.of("dataset_10MB_COMPLETED_20260720_1515.csv"));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/generator/files"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0]").value("dataset_10MB_COMPLETED_20260720_1515.csv"));
+    }
 }
