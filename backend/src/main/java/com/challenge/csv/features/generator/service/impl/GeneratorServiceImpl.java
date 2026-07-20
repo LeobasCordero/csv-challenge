@@ -67,7 +67,9 @@ public class GeneratorServiceImpl implements GeneratorService {
         jobRegistry.registerJob(handle);
 
         CompletableFuture.runAsync(() -> executeGeneration(handle, request, targetSizeBytes));
-        logStreamService.addLog("INFO", "com.challenge.csv.features.generator", "Started dataset generation job " + jobId + " for " + request.targetSizeMb() + "MB");
+        if (logStreamService != null) {
+            logStreamService.addLog("INFO", "com.challenge.csv.features.generator", "Started dataset generation job " + jobId + " for " + request.targetSizeMb() + "MB");
+        }
 
         return new JobResponse(jobId, JobStatus.RUNNING.name(), MessageConstants.DATASET_GENERATION_STARTED_BG);
     }
@@ -144,14 +146,18 @@ public class GeneratorServiceImpl implements GeneratorService {
             String completedName = FileNameUtils.generateFileName(baseName, FileStatus.COMPLETED, timestamp, ext);
             renameFile(inProgressFile, completedName);
             log.info("Dataset generation completed. Generated {} rows into {}", rowCount, completedName);
-            logStreamService.addLog("INFO", "com.challenge.csv.features.generator", "Dataset generation completed. Generated " + rowCount + " rows into " + completedName);
+            if (logStreamService != null) {
+                logStreamService.addLog("INFO", "com.challenge.csv.features.generator", "Dataset generation completed. Generated " + rowCount + " rows into " + completedName);
+            }
 
         } catch (IOException e) {
             log.error("Error during dataset generation for job {}", handle.getJobId(), e);
             handle.setStatus(JobStatus.FAILED);
             String failedName = FileNameUtils.generateFileName(baseName, FileStatus.FAILED, timestamp, ext);
             renameFile(inProgressFile, failedName);
-            logStreamService.addLog("ERROR", "com.challenge.csv.features.generator", "Failed to generate dataset for job " + handle.getJobId());
+            if (logStreamService != null) {
+                logStreamService.addLog("ERROR", "com.challenge.csv.features.generator", "Failed to generate dataset for job " + handle.getJobId());
+            }
         }
     }
 
