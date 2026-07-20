@@ -103,8 +103,7 @@ public class PgCopyStrategyHandler implements StrategyHandler {
                 }
             } else {
                 // Fallback JDBC processing
-                String line;
-                while ((line = reader.readLine()) != null) {
+                while (reader.readLine() != null) {
                     if (handle.isCancelled()) {
                         break;
                     }
