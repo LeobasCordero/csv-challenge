@@ -1,0 +1,38 @@
+package com.challenge.csv.features.generator.controller;
+
+import com.challenge.csv.features.generator.dto.GenerationRequest;
+import com.challenge.csv.features.generator.dto.JobResponse;
+import com.challenge.csv.features.generator.service.GeneratorService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * REST Controller for dataset generation operations.
+ */
+@RestController
+@RequestMapping("/api/v1/generator")
+public class GeneratorController {
+
+    private final GeneratorService generatorService;
+
+    public GeneratorController(GeneratorService generatorService) {
+        this.generatorService = generatorService;
+    }
+
+    /**
+     * Triggers dynamic background dataset generation.
+     *
+     * @param request configuration details (target size, invalid percentage, format)
+     * @return Accepted 202 HTTP response with job ID
+     */
+    @PostMapping("/generate")
+    public ResponseEntity<JobResponse> generateDataset(@Valid @RequestBody GenerationRequest request) {
+        JobResponse response = generatorService.generateDataset(request);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
+    }
+}
