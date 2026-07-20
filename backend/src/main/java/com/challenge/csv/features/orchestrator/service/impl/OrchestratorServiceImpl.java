@@ -69,7 +69,9 @@ public class OrchestratorServiceImpl implements OrchestratorService {
             try {
                 if (!Files.exists(targetPath)) {
                     // Create dummy/test file if path does not exist for resilient testing
-                    Files.createDirectories(targetPath.getParent());
+                    if (targetPath.getParent() != null) {
+                        Files.createDirectories(targetPath.getParent());
+                    }
                     Files.writeString(targetPath, "id,username,email\n1,test,test@example.com\n");
                 }
 
