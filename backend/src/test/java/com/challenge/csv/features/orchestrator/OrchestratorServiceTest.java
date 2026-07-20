@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class OrchestratorServiceTest {
 
     @Test
-    void testExecuteStrategy(@TempDir Path tempDir) throws Exception {
+    void testExecuteStrategySuccess(@TempDir Path tempDir) throws Exception {
         StrategyHandler handler = Mockito.mock(StrategyHandler.class);
         Mockito.when(handler.supports(StrategyEnum.STRATEGY_1_PG_COPY)).thenReturn(true);
         Mockito.when(handler.execute(Mockito.any(), Mockito.anyString(), Mockito.anyInt())).thenReturn(10L);
@@ -46,5 +46,41 @@ class OrchestratorServiceTest {
 
         Optional<JobHandle> handle = service.getJobHandle(response.getJobId());
         assertTrue(handle.isPresent());
+    }
+
+    @Test
+    void testExecuteStrategyFailed(@TempDir Path tempDir) throws Exception {
+        StrategyHandler handler = Mockito.mock(StrategyHandler.class);
+        Mockito.when(handler.supports(StrategyEnum.STRATEGY_2_VIRTUAL_THREADS)).thenReturn(true);
+        Mockito.when(handler.execute(Mockito.any(), Mockito.anyString(), Mockito.anyInt()))
+                .thenThrow(new RuntimeException("Execution failed error"));
+
+        JobRegistry jobRegistry = new JobRegistry();
+        HistoryService historyService = Mockito.mock(HistoryService.class);
+        StorageProperties properties = new StorageProperties();
+        properties.setTempDir(tempDir.toString());
+
+        OrchestratorServiceImpl service = new OrchestratorServiceImpl(
+                List.of(handler), jobRegistry, historyService, properties
+        );
+
+        OrchestrationRequest request = new OrchestrationRequest("fail_dataset.csv", StrategyEnum.STRATEGY_2_VIRTUAL_THREADS, 1000);
+        OrchestrationResponse response = service.executeStrategy(request);
+
+        assertNotNull(response.getJobId());
+    }
+
+    @Test
+    void testExecuteUnsupportedStrategy() {
+        JobRegistry jobRegistry = new JobRegistry();
+        HistoryService historyService = Mockito.mock(HistoryService.class);
+        StorageProperties properties = new StorageProperties();
+
+        OrchestratorServiceImpl service = new OrchestratorServiceImpl(
+                List.of(), jobRegistry, historyService, properties
+        );
+
+        OrchestrationRequest request = new OrchestrationRequest("dataset.csv", StrategyEnum.STRATEGY_1_PG_COPY, 1000);
+        assertThrows(IllegalArgumentException.class, () -> service.executeStrategy(request));
     }
 }

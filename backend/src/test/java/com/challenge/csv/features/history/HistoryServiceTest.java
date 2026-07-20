@@ -21,7 +21,7 @@ class HistoryServiceTest {
         HistoryServiceImpl service = new HistoryServiceImpl(repository);
 
         ExecutionHistoryDto dto = new ExecutionHistoryDto(
-                "h-1", "STRATEGY_1_PG_COPY", "file.csv", 100L, 100L, 0L, 500L, "COMPLETED", LocalDateTime.now()
+                "h-1", "STRATEGY_1_PG_COPY", "file.csv", 100L, 100L, 0L, 500L, "COMPLETED", null
         );
 
         Mockito.when(repository.save(Mockito.any())).thenAnswer(inv -> inv.getArgument(0));
@@ -29,6 +29,7 @@ class HistoryServiceTest {
         ExecutionHistoryDto result = service.recordExecution(dto);
         assertNotNull(result);
         assertEquals("h-1", result.getId());
+        assertNotNull(result.getExecutedAt());
     }
 
     @Test
@@ -44,6 +45,21 @@ class HistoryServiceTest {
         List<ExecutionHistoryDto> list = service.getAllHistory();
         assertEquals(1, list.size());
         assertEquals("h-1", list.get(0).getId());
+    }
+
+    @Test
+    void testGetHistoryByStrategy() {
+        ExecutionHistoryRepository repository = Mockito.mock(ExecutionHistoryRepository.class);
+        HistoryServiceImpl service = new HistoryServiceImpl(repository);
+
+        ExecutionHistory entity = new ExecutionHistory(
+                "h-1", "STRATEGY_1_PG_COPY", "file.csv", 100L, 100L, 0L, 500L, "COMPLETED", LocalDateTime.now()
+        );
+        Mockito.when(repository.findByStrategyNameOrderByExecutedAtDesc("STRATEGY_1_PG_COPY")).thenReturn(List.of(entity));
+
+        List<ExecutionHistoryDto> list = service.getHistoryByStrategy("STRATEGY_1_PG_COPY");
+        assertEquals(1, list.size());
+        assertEquals("STRATEGY_1_PG_COPY", list.get(0).getStrategyName());
     }
 
     @Test
