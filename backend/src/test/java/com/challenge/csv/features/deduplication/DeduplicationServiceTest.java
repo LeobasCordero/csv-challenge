@@ -1,5 +1,6 @@
 package com.challenge.csv.features.deduplication;
 
+import com.challenge.csv.features.common.config.StorageProperties;
 import com.challenge.csv.features.deduplication.dto.DeduplicationRequest;
 import com.challenge.csv.features.deduplication.service.DeduplicationService;
 import com.challenge.csv.features.deduplication.service.impl.DeduplicationServiceImpl;
@@ -27,6 +28,7 @@ class DeduplicationServiceTest {
 
     private RedisTemplate<String, String> redisTemplate;
     private JobRegistry jobRegistry;
+    private StorageProperties storageProperties;
     private DeduplicationService deduplicationService;
 
     @BeforeEach
@@ -34,7 +36,8 @@ class DeduplicationServiceTest {
     void setUp() {
         redisTemplate = Mockito.mock(RedisTemplate.class);
         jobRegistry = new JobRegistry();
-        deduplicationService = new DeduplicationServiceImpl(redisTemplate, jobRegistry);
+        storageProperties = new StorageProperties();
+        deduplicationService = new DeduplicationServiceImpl(redisTemplate, jobRegistry, storageProperties);
     }
 
     @Test

@@ -37,6 +37,10 @@ public class JobHandle {
         this.startTimeMillis = System.currentTimeMillis();
     }
 
+    public JobHandle(String jobId, com.challenge.csv.features.jobcontrol.model.JobType jobType, long totalItems) {
+        this(jobId, jobType.name(), totalItems);
+    }
+
     public String getJobId() {
         return jobId;
     }
