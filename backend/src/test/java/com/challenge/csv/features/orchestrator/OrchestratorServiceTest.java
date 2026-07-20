@@ -31,7 +31,7 @@ class OrchestratorServiceTest {
         JobRegistry jobRegistry = new JobRegistry();
         HistoryService historyService = Mockito.mock(HistoryService.class);
         StorageProperties properties = new StorageProperties();
-        properties.setLocation(tempDir.toString());
+        properties.setTempDir(tempDir.toString());
 
         OrchestratorServiceImpl service = new OrchestratorServiceImpl(
                 List.of(handler), jobRegistry, historyService, properties
