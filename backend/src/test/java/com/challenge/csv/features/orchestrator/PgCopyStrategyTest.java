@@ -11,6 +11,7 @@ import org.postgresql.copy.CopyManager;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -68,7 +69,7 @@ class PgCopyStrategyTest {
 
         long count = handler.execute(handle, file.toString(), 2);
         assertEquals(3, count);
-        Mockito.verify(copyManager, Mockito.atLeastOnce()).copyIn(Mockito.anyString(), Mockito.any());
+        Mockito.verify(copyManager, Mockito.atLeastOnce()).copyIn(Mockito.anyString(), Mockito.any(InputStream.class));
     }
 
     @Test
