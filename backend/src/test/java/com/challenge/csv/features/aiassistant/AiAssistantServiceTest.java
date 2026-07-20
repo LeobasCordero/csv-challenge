@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class AiAssistantServiceTest {
 
     @Test
-    void testProcessQueryEnglish() {
+    void testProcessQueryEnglishDataAnalystRole() {
         HistoryService historyService = Mockito.mock(HistoryService.class);
         Mockito.when(historyService.getAllHistory()).thenReturn(Collections.emptyList());
         DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
@@ -28,41 +28,63 @@ class AiAssistantServiceTest {
 
         AiQueryResponse response = service.processQuery(request);
         assertNotNull(response);
-        assertTrue(response.getAnswer().contains("The engine supports 5 processing strategies"));
-        assertEquals(0.95, response.getConfidenceScore());
-        assertTrue(service.isAvailable());
-        assertNotNull(service.generateResponse(request));
+        assertEquals("Senior Data Analyst / Analista de Datos", response.getRole());
+        assertEquals("SYSTEM_METRICS", response.getQueryCategory());
+        assertTrue(response.getAnswer().contains("As Senior Data Analyst"));
+        assertEquals(0.98, response.getConfidenceScore());
     }
 
     @Test
-    void testProcessQuerySpanish() {
+    void testProcessQueryFinancialAggregation() {
         HistoryService historyService = Mockito.mock(HistoryService.class);
-        Mockito.when(historyService.getAllHistory()).thenReturn(Collections.emptyList());
+        DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
+        JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
+
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class), Mockito.anyVarargs()))
+                .thenReturn(12500.50);
+
+        AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
+        AiQueryRequest request = new AiQueryRequest("¿Cuál es el promedio de sueldo de usuarios del pais MX?", LanguageEnum.ES);
+
+        AiQueryResponse response = service.processQuery(request);
+        assertNotNull(response);
+        assertEquals("FINANCIAL_AGGREGATION", response.getQueryCategory());
+        assertEquals(12500.50, response.getNumericResult());
+        assertTrue(response.getAnswer().contains("12500.50 USD"));
+    }
+
+    @Test
+    void testProcessQuerySizeConversion() {
+        HistoryService historyService = Mockito.mock(HistoryService.class);
         DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
         JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
 
         AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
-        AiQueryRequest request = new AiQueryRequest("¿Cuál es la estrategia más rápida?", LanguageEnum.ES);
+        AiQueryRequest request = new AiQueryRequest("¿Cuántos registros equivalen a 100 MB?", LanguageEnum.ES);
 
         AiQueryResponse response = service.processQuery(request);
         assertNotNull(response);
-        assertTrue(response.getAnswer().contains("estrategias activas"));
+        assertEquals("DATA_SIZE_CONVERSION", response.getQueryCategory());
+        assertNotNull(response.getNumericResult());
+        assertTrue(response.getAnswer().contains("100 MB equivalen"));
     }
 
     @Test
-    void testProcessQueryDynamicNameSearch() {
+    void testProcessQueryRecordFilter() {
         HistoryService historyService = Mockito.mock(HistoryService.class);
         DpoLoggerService dpoLoggerService = Mockito.mock(DpoLoggerService.class);
         JdbcTemplate jdbcTemplate = Mockito.mock(JdbcTemplate.class);
 
-        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.any(), Mockito.any()))
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.anyVarargs()))
                 .thenReturn(42L);
 
         AiAssistantServiceImpl service = new AiAssistantServiceImpl(historyService, dpoLoggerService, jdbcTemplate);
-        AiQueryRequest request = new AiQueryRequest("¿Cuántos usuarios con el nombre Pedro se han procesado?", LanguageEnum.ES);
+        AiQueryRequest request = new AiQueryRequest("¿Cuántos usuarios con el nombre Pedro y estatus VALID se han procesado?", LanguageEnum.ES);
 
         AiQueryResponse response = service.processQuery(request);
         assertNotNull(response);
-        assertTrue(response.getAnswer().contains("42 registros para el nombre 'Pedro'"));
+        assertEquals("RECORD_FILTER", response.getQueryCategory());
+        assertEquals(42.0, response.getNumericResult());
+        assertTrue(response.getAnswer().contains("42 registros"));
     }
 }

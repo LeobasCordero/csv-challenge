@@ -2,6 +2,7 @@ package com.challenge.csv.features.aiassistant;
 
 import com.challenge.csv.features.aiassistant.dto.AiQueryRequest;
 import com.challenge.csv.features.aiassistant.dto.AiQueryResponse;
+import com.challenge.csv.features.aiassistant.dto.DataAnalystResponseDto;
 import com.challenge.csv.features.aiassistant.model.LanguageEnum;
 import org.junit.jupiter.api.Test;
 
@@ -28,17 +29,27 @@ class AiAssistantDtoTest {
     }
 
     @Test
-    void testAiQueryResponse() {
+    void testDataAnalystResponseDto() {
         LocalDateTime now = LocalDateTime.now();
-        AiQueryResponse response = new AiQueryResponse("Ans", 0.9, List.of("s1"), now);
-        response.setAnswer("Ans2");
-        response.setConfidenceScore(0.95);
-        response.setSuggestedQueries(List.of("s2"));
-        response.setTimestamp(now);
+        DataAnalystResponseDto dto = new DataAnalystResponseDto("Role", "CATEGORY", 100.0, "Answer", 0.98, List.of("q1"), now);
 
-        assertEquals("Ans2", response.getAnswer());
-        assertEquals(0.95, response.getConfidenceScore());
-        assertEquals("s2", response.getSuggestedQueries().get(0));
-        assertEquals(now, response.getTimestamp());
+        assertEquals("Role", dto.getRole());
+        assertEquals("CATEGORY", dto.getQueryCategory());
+        assertEquals(100.0, dto.getNumericResult());
+        assertEquals("Answer", dto.getAnswer());
+        assertEquals(0.98, dto.getConfidenceScore());
+        assertEquals("q1", dto.getSuggestedQueries().get(0));
+        assertEquals(now, dto.getTimestamp());
+    }
+
+    @Test
+    void testAiQueryResponseWithAnalystDetails() {
+        LocalDateTime now = LocalDateTime.now();
+        AiQueryResponse response = new AiQueryResponse("Senior Data Analyst", "RECORD_FILTER", 42.0, "Ans", 0.98, List.of("s1"), now);
+
+        assertEquals("Senior Data Analyst", response.getRole());
+        assertEquals("RECORD_FILTER", response.getQueryCategory());
+        assertEquals(42.0, response.getNumericResult());
+        assertNotNull(response.getDataAnalystDetails());
     }
 }
