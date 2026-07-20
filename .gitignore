@@ -45,6 +45,8 @@ pnpm-debug.log*
 # Local Storage & Temp Directories
 .temp_storage/*
 !.temp_storage/.gitkeep
+**/.temp_storage/*
+!**/.temp_storage/.gitkeep
 .temp_storage/logs/*
 !.temp_storage/logs/.gitkeep
 
