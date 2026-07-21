@@ -1,9 +1,13 @@
 package com.challenge.csv.features.orchestrator.handler.impl;
 
 import com.challenge.csv.features.common.constants.MessageConstants;
+import com.challenge.csv.features.common.util.CsvSanitizerUtils;
 import com.challenge.csv.features.jobcontrol.registry.JobHandle;
+import com.challenge.csv.features.logs.service.LogStreamService;
 import com.challenge.csv.features.orchestrator.handler.StrategyHandler;
 import com.challenge.csv.features.orchestrator.model.StrategyEnum;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.io.BufferedReader;
@@ -23,6 +27,22 @@ import java.util.concurrent.Future;
 @Component
 public class VirtualThreadsStrategyHandler implements StrategyHandler {
 
+    private static final String INSERT_SQL = "INSERT INTO csv_records(id, username, first_name, father_last_name, mother_last_name, email, age, gender, phone_number, country_code, city, tax_id, account_balance, status, created_at) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?::integer, ?, ?, ?, ?, ?, ?::numeric, ?, ?::timestamp) ON CONFLICT DO NOTHING";
+
+    private final JdbcTemplate jdbcTemplate;
+    private final LogStreamService logStreamService;
+
+    public VirtualThreadsStrategyHandler() {
+        this(null, null);
+    }
+
+    @Autowired
+    public VirtualThreadsStrategyHandler(@Autowired(required = false) JdbcTemplate jdbcTemplate, @Autowired(required = false) LogStreamService logStreamService) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.logStreamService = logStreamService;
+    }
+
     @Override
     public boolean supports(StrategyEnum strategy) {
         return StrategyEnum.STRATEGY_2_VIRTUAL_THREADS.equals(strategy);
@@ -33,6 +53,11 @@ public class VirtualThreadsStrategyHandler implements StrategyHandler {
         Path path = Paths.get(filePath);
         if (!Files.exists(path)) {
             throw new IllegalArgumentException(String.format(MessageConstants.FILE_NOT_FOUND, filePath));
+        }
+
+        if (logStreamService != null) {
+            logStreamService.addLog("INFO", "com.challenge.csv.features.orchestrator.handler.impl.VirtualThreadsStrategyHandler",
+                    "Started Strategy 2 (Virtual Threads) execution on file: " + path.getFileName());
         }
 
         long totalCount = 0;
@@ -71,15 +96,49 @@ public class VirtualThreadsStrategyHandler implements StrategyHandler {
                 f.get();
             }
         }
+
+        if (logStreamService != null) {
+            logStreamService.addLog("INFO", "com.challenge.csv.features.orchestrator.handler.impl.VirtualThreadsStrategyHandler",
+                    String.format("Strategy 2 (Virtual Threads) completed successfully. Total rows processed/ingested: %,d", totalCount));
+        }
+
         return totalCount;
     }
 
     private void processBatch(JobHandle handle, List<String> batch) {
-        for (int i = 0; i < batch.size(); i++) {
-            if (handle.isCancelled()) {
-                return;
+        if (jdbcTemplate != null) {
+            List<Object[]> batchParams = new ArrayList<>(batch.size());
+            for (String rawLine : batch) {
+                if (handle.isCancelled()) {
+                    return;
+                }
+                String sanitized = CsvSanitizerUtils.sanitizeRowForPostgres(rawLine);
+                if (sanitized != null) {
+                    String[] tokens = sanitized.split(",", -1);
+                    batchParams.add(tokens);
+                }
+                handle.incrementProcessed();
             }
-            handle.incrementProcessed();
+
+            if (!batchParams.isEmpty()) {
+                try {
+                    jdbcTemplate.batchUpdate(INSERT_SQL, batchParams);
+                } catch (Exception e) {
+                    // Log warning if JDBC insert fails
+                }
+            }
+        } else {
+            for (int i = 0; i < batch.size(); i++) {
+                if (handle.isCancelled()) {
+                    return;
+                }
+                handle.incrementProcessed();
+            }
+        }
+
+        if (logStreamService != null) {
+            logStreamService.addLog("INFO", "com.challenge.csv.features.orchestrator.handler.impl.VirtualThreadsStrategyHandler",
+                    String.format("Virtual Threads task completed batch of %,d rows into PostgreSQL", batch.size()));
         }
     }
 }

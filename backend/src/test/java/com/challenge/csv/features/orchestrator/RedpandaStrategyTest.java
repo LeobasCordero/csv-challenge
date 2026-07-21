@@ -58,10 +58,11 @@ class RedpandaStrategyTest {
 
         @SuppressWarnings("unchecked")
         KafkaTemplate<String, String> kafkaTemplate = Mockito.mock(KafkaTemplate.class);
+        com.challenge.csv.features.logs.service.LogStreamService logStreamService = Mockito.mock(com.challenge.csv.features.logs.service.LogStreamService.class);
         Mockito.when(kafkaTemplate.send(Mockito.anyString(), Mockito.anyString(), Mockito.anyString()))
                 .thenThrow(new RuntimeException("Kafka unreachable"));
 
-        RedpandaStrategyHandler handler = new RedpandaStrategyHandler(Optional.of(kafkaTemplate));
+        RedpandaStrategyHandler handler = new RedpandaStrategyHandler(Optional.of(kafkaTemplate), logStreamService);
         JobHandle handle = new JobHandle("job-rp-err", "STRATEGY_EXECUTION", 2);
 
         long count = handler.execute(handle, file.toString(), 100);

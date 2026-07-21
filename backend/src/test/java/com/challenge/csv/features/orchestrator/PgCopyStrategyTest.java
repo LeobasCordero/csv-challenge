@@ -54,13 +54,14 @@ class PgCopyStrategyTest {
         Connection conn = Mockito.mock(Connection.class);
         PGConnection pgConn = Mockito.mock(PGConnection.class);
         CopyManager copyManager = Mockito.mock(CopyManager.class);
+        com.challenge.csv.features.logs.service.LogStreamService logStreamService = Mockito.mock(com.challenge.csv.features.logs.service.LogStreamService.class);
 
         Mockito.when(dataSource.getConnection()).thenReturn(conn);
         Mockito.when(conn.isWrapperFor(PGConnection.class)).thenReturn(true);
         Mockito.when(conn.unwrap(PGConnection.class)).thenReturn(pgConn);
         Mockito.when(pgConn.getCopyAPI()).thenReturn(copyManager);
 
-        PgCopyStrategyHandler handler = new PgCopyStrategyHandler(dataSource);
+        PgCopyStrategyHandler handler = new PgCopyStrategyHandler(dataSource, logStreamService);
         JobHandle handle = new JobHandle("job-pg", "STRATEGY_EXECUTION", 3);
 
         long count = handler.execute(handle, file.toString(), 2);

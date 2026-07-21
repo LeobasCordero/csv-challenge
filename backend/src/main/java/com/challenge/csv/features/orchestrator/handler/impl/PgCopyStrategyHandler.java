@@ -1,13 +1,16 @@
 package com.challenge.csv.features.orchestrator.handler.impl;
 
 import com.challenge.csv.features.common.constants.MessageConstants;
+import com.challenge.csv.features.common.util.CsvSanitizerUtils;
 import com.challenge.csv.features.jobcontrol.registry.JobHandle;
+import com.challenge.csv.features.logs.service.LogStreamService;
 import com.challenge.csv.features.orchestrator.handler.StrategyHandler;
 import com.challenge.csv.features.orchestrator.model.StrategyEnum;
 import org.postgresql.PGConnection;
 import org.postgresql.copy.CopyManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
@@ -28,9 +31,16 @@ public class PgCopyStrategyHandler implements StrategyHandler {
 
     private static final Logger log = LoggerFactory.getLogger(PgCopyStrategyHandler.class);
     private final DataSource dataSource;
+    private final LogStreamService logStreamService;
 
     public PgCopyStrategyHandler(DataSource dataSource) {
+        this(dataSource, null);
+    }
+
+    @Autowired
+    public PgCopyStrategyHandler(DataSource dataSource, @Autowired(required = false) LogStreamService logStreamService) {
         this.dataSource = dataSource;
+        this.logStreamService = logStreamService;
     }
 
     @Override
@@ -43,6 +53,11 @@ public class PgCopyStrategyHandler implements StrategyHandler {
         Path path = Paths.get(filePath);
         if (!Files.exists(path)) {
             throw new IllegalArgumentException(String.format(MessageConstants.FILE_NOT_FOUND, filePath));
+        }
+
+        if (logStreamService != null) {
+            logStreamService.addLog("INFO", "com.challenge.csv.features.orchestrator.handler.impl.PgCopyStrategyHandler",
+                    "Started Strategy 1 (pg_copy) execution on file: " + path.getFileName());
         }
 
         long count = 0;
@@ -76,7 +91,12 @@ public class PgCopyStrategyHandler implements StrategyHandler {
                         handle.parkWorkerNanos(100_000_000L);
                     }
 
-                    buffer.append(line).append("\n");
+                    String sanitized = CsvSanitizerUtils.sanitizeRowForPostgres(line);
+                    if (sanitized == null) {
+                        continue;
+                    }
+
+                    buffer.append(sanitized).append("\n");
                     bufferedLines++;
                     count++;
                     handle.incrementProcessed();
@@ -87,6 +107,10 @@ public class PgCopyStrategyHandler implements StrategyHandler {
                                 "COPY csv_records(id, username, first_name, father_last_name, mother_last_name, email, age, gender, phone_number, country_code, city, tax_id, account_balance, status, created_at) FROM STDIN WITH (FORMAT csv)",
                                 is
                             );
+                        }
+                        if (logStreamService != null) {
+                            logStreamService.addLog("INFO", "com.challenge.csv.features.orchestrator.handler.impl.PgCopyStrategyHandler",
+                                    String.format("Strategy 1 pg_copy streaming batch completed: %,d rows processed into PostgreSQL csv_records table", count));
                         }
                         buffer.setLength(0);
                         bufferedLines = 0;
@@ -99,6 +123,10 @@ public class PgCopyStrategyHandler implements StrategyHandler {
                             "COPY csv_records(id, username, first_name, father_last_name, mother_last_name, email, age, gender, phone_number, country_code, city, tax_id, account_balance, status, created_at) FROM STDIN WITH (FORMAT csv)",
                             is
                         );
+                    }
+                    if (logStreamService != null) {
+                        logStreamService.addLog("INFO", "com.challenge.csv.features.orchestrator.handler.impl.PgCopyStrategyHandler",
+                                String.format("Strategy 1 pg_copy final batch completed: %,d total rows written into PostgreSQL", count));
                     }
                 }
             } else {
@@ -115,6 +143,12 @@ public class PgCopyStrategyHandler implements StrategyHandler {
                 }
             }
         }
+
+        if (logStreamService != null) {
+            logStreamService.addLog("INFO", "com.challenge.csv.features.orchestrator.handler.impl.PgCopyStrategyHandler",
+                    String.format("Strategy 1 (pg_copy) completed successfully. Total rows ingested: %,d", count));
+        }
+
         return count;
     }
 }

@@ -25,7 +25,8 @@ class DuckDbStrategyTest {
         Path file = tempDir.resolve("test_duckdb.csv");
         Files.writeString(file, "id,username\n1,user1\n2,user2\n");
 
-        DuckDbStrategyHandler handler = new DuckDbStrategyHandler();
+        com.challenge.csv.features.logs.service.LogStreamService logStreamService = org.mockito.Mockito.mock(com.challenge.csv.features.logs.service.LogStreamService.class);
+        DuckDbStrategyHandler handler = new DuckDbStrategyHandler(logStreamService);
         JobHandle handle = new JobHandle("job-duck", "STRATEGY_EXECUTION", 2);
 
         long count = handler.execute(handle, file.toString(), 100);
