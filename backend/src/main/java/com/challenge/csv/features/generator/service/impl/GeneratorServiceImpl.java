@@ -103,6 +103,41 @@ public class GeneratorServiceImpl implements GeneratorService {
         return filesList;
     }
 
+    @Override
+    public int cleanStorageFiles() {
+        int deletedCount = 0;
+        try {
+            Path storagePath = Paths.get(storageProperties.getTempDir());
+            if (Files.exists(storagePath)) {
+                try (var stream = Files.list(storagePath)) {
+                    List<Path> filesToDelete = stream
+                            .filter(p -> !Files.isDirectory(p))
+                            .filter(p -> {
+                                String name = p.getFileName().toString().toLowerCase();
+                                return name.endsWith(".csv") || name.endsWith(".txt");
+                            })
+                            .toList();
+
+                    for (Path file : filesToDelete) {
+                        try {
+                            Files.delete(file);
+                            deletedCount++;
+                        } catch (IOException e) {
+                            log.warn("Failed to delete file {}: {}", file.getFileName(), e.getMessage());
+                        }
+                    }
+                }
+            }
+            log.info("Cleaned {} dataset files from storage directory", deletedCount);
+            if (logStreamService != null) {
+                logStreamService.addLog("INFO", "com.challenge.csv.features.generator", "Cleaned " + deletedCount + " dataset files from storage directory");
+            }
+        } catch (IOException e) {
+            log.error("Failed to list files for cleanup", e);
+        }
+        return deletedCount;
+    }
+
     private void executeGeneration(JobHandle handle, GenerationRequest request, long targetSizeBytes) {
         long startMs = System.currentTimeMillis();
         String timestamp = LocalDateTime.now().format(AppConstants.FILE_TIMESTAMP_FORMATTER);
@@ -203,7 +238,7 @@ public class GeneratorServiceImpl implements GeneratorService {
 
                 if (historyService != null) {
                     ExecutionHistoryDto historyDto = new ExecutionHistoryDto(
-                            null,
+                            handle.getJobId(),
                             "DATASET_GENERATOR",
                             completedName,
                             rowCount,

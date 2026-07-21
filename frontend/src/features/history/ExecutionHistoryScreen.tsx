@@ -108,7 +108,9 @@ export const ExecutionHistoryScreen: React.FC = () => {
               value={selectedStrategy}
               onChange={e => setSelectedStrategy(e.target.value)}
             >
-              <option value="ALL">All Strategies</option>
+              <option value="ALL">All Strategies / Events</option>
+              <option value="DATASET_GENERATOR">Dataset Generator</option>
+              <option value="DATASET_DEDUPLICATOR">Dataset Deduplicator</option>
               <option value={StrategyEnum.STRATEGY_1_PG_COPY}>Strategy 1 (pg_copy)</option>
               <option value={StrategyEnum.STRATEGY_2_VIRTUAL_THREADS}>Strategy 2 (Virtual Threads)</option>
               <option value={StrategyEnum.STRATEGY_3_REDPANDA}>Strategy 3 (Redpanda)</option>

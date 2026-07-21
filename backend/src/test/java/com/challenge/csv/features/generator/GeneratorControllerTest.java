@@ -56,4 +56,13 @@ class GeneratorControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0]").value("dataset_10MB_COMPLETED_20260720_1515.csv"));
     }
+
+    @Test
+    void shouldCleanStorageFiles() throws Exception {
+        when(generatorService.cleanStorageFiles()).thenReturn(5);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/generator/files"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deletedCount").value(5));
+    }
 }

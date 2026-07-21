@@ -3,7 +3,7 @@ import { API_BASE_URL, DEFAULT_FILE_SIZE_MB, DEFAULT_INVALID_RECORD_PERCENTAGE }
 import { ERROR_MESSAGES } from '../../constants/errorConstants';
 import { FileFormatEnum } from '../../enums/strategyEnum';
 import { useToast } from '../common/ToastContext';
-import { Cpu, FileSpreadsheet, Play, CheckCircle, RefreshCw } from 'lucide-react';
+import { Cpu, FileSpreadsheet, Play, CheckCircle, RefreshCw, Trash2 } from 'lucide-react';
 
 export const GeneratorDeduplicatorScreen: React.FC = () => {
   const { addToast } = useToast();
@@ -21,6 +21,9 @@ export const GeneratorDeduplicatorScreen: React.FC = () => {
   const [availableFiles, setAvailableFiles] = useState<string[]>([]);
   const [isDeduplicating, setIsDeduplicating] = useState<boolean>(false);
   const [dedupResultFile, setDedupResultFile] = useState<string | null>(null);
+
+  // Storage cleanup state
+  const [isCleaning, setIsCleaning] = useState<boolean>(false);
 
   const loadAvailableFiles = async () => {
     try {
@@ -40,6 +43,32 @@ export const GeneratorDeduplicatorScreen: React.FC = () => {
   useEffect(() => {
     loadAvailableFiles();
   }, []);
+
+  const handleCleanStorage = async () => {
+    if (!window.confirm('¿Está seguro de eliminar todos los archivos CSV/TXT generados en el almacenamiento?')) {
+      return;
+    }
+    setIsCleaning(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/generator/files`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        throw new Error('Failed to clean storage files');
+      }
+      const data = await res.json();
+      addToast('success', 'Almacenamiento Limpiado', data.message || `Se eliminaron ${data.deletedCount} archivos.`);
+      setAvailableFiles([]);
+      setDedupTargetFile('');
+      setGeneratedFileResult(null);
+      setDedupResultFile(null);
+      loadAvailableFiles();
+    } catch (err: any) {
+      addToast('error', 'Error al Limpiar', err.message || 'No se pudieron eliminar los archivos');
+    } finally {
+      setIsCleaning(false);
+    }
+  };
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,6 +136,22 @@ export const GeneratorDeduplicatorScreen: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+        <div>
+          <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0 }}>Generación &amp; Limpieza de Archivos</h2>
+          <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Administre y purgue datasets sintéticos (.csv / .txt) en almacenamiento temporal</span>
+        </div>
+        <button 
+          onClick={handleCleanStorage} 
+          className="btn btn-rose" 
+          disabled={isCleaning}
+          style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+        >
+          <Trash2 size={16} />
+          <span>{isCleaning ? 'Limpiando...' : 'Limpiar Archivos CSV/TXT'}</span>
+        </button>
+      </div>
+
       <div className="grid-2">
         {/* Parametric Generator Card */}
         <div className="card" style={{ borderTop: '4px solid var(--accent-cyan)' }}>

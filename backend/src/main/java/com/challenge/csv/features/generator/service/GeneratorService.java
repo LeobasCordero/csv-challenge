@@ -24,4 +24,11 @@ public interface GeneratorService {
      * @return list of file names
      */
     List<String> getAvailableFiles();
+
+    /**
+     * Purges all generated .csv and .txt files from storage directory.
+     *
+     * @return count of deleted files
+     */
+    int cleanStorageFiles();
 }

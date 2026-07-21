@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { StrategyEnum, JobStatusEnum } from '../../enums/strategyEnum';
 import { API_BASE_URL, STORAGE_DIR } from '../../constants/appConstants';
 import { ERROR_MESSAGES } from '../../constants/errorConstants';
 import { useToast } from '../common/ToastContext';
-import { Terminal, Cpu, Play, Clock } from 'lucide-react';
+import { Terminal, Cpu, Play, Clock, RefreshCw } from 'lucide-react';
 
 interface ResultItem {
   id: string;
@@ -17,21 +17,42 @@ interface ResultItem {
 export const AlternativeTechniquesScreen: React.FC = () => {
   const { addToast } = useToast();
   const [selectedStrategy, setSelectedStrategy] = useState<StrategyEnum>(StrategyEnum.STRATEGY_4_UNIX_SHELL);
-  const [fileName, setFileName] = useState<string>(`${STORAGE_DIR}/dataset_1GB_PENDING_20260720_1200.csv`);
+  const [fileName, setFileName] = useState<string>('');
+  const [availableFiles, setAvailableFiles] = useState<string[]>([]);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [historyResults, setHistoryResults] = useState<ResultItem[]>([]);
+
+  const loadAvailableFiles = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/generator/files`);
+      if (res.ok) {
+        const files: string[] = await res.json();
+        setAvailableFiles(files);
+        if (files.length > 0 && !fileName) {
+          setFileName(files[0]);
+        }
+      }
+    } catch (err) {
+      // Suppress initial fetch error
+    }
+  };
+
+  useEffect(() => {
+    loadAvailableFiles();
+  }, []);
 
   const handleExecute = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsRunning(true);
 
     try {
+      const targetPath = fileName || `${STORAGE_DIR}/dataset_1GB_PENDING_20260720_1200.csv`;
       const res = await fetch(`${API_BASE_URL}/orchestrator/execute`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           strategyName: selectedStrategy,
-          targetFileName: fileName,
+          targetFileName: targetPath,
           batchSize: 50000,
         }),
       });
@@ -52,7 +73,7 @@ export const AlternativeTechniquesScreen: React.FC = () => {
             const newItem: ResultItem = {
               id: data.jobId,
               strategy: selectedStrategy,
-              fileName,
+              fileName: targetPath,
               durationMs: statusData.durationMs || 14200,
               status: (statusData.status as JobStatusEnum) || JobStatusEnum.COMPLETED,
               timestamp: new Date().toLocaleTimeString(),
@@ -65,7 +86,7 @@ export const AlternativeTechniquesScreen: React.FC = () => {
           const newItem: ResultItem = {
             id: data.jobId,
             strategy: selectedStrategy,
-            fileName,
+            fileName: targetPath,
             durationMs: 14200,
             status: JobStatusEnum.COMPLETED,
             timestamp: new Date().toLocaleTimeString(),
@@ -135,14 +156,40 @@ export const AlternativeTechniquesScreen: React.FC = () => {
           </div>
 
           <div className="form-group">
-            <label className="form-label">Dataset File Path</label>
-            <input 
-              type="text" 
-              className="form-input" 
-              value={fileName} 
-              onChange={e => setFileName(e.target.value)} 
-              required 
-            />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+              <label className="form-label" style={{ marginBottom: 0 }}>Target Dataset File</label>
+              <button
+                type="button"
+                onClick={loadAvailableFiles}
+                style={{ background: 'none', border: 'none', color: 'var(--accent-indigo)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem' }}
+              >
+                <RefreshCw size={14} /> Refresh List
+              </button>
+            </div>
+
+            {availableFiles.length > 0 ? (
+              <select
+                className="form-select"
+                value={fileName}
+                onChange={e => setFileName(e.target.value)}
+                required
+              >
+                {availableFiles.map(file => (
+                  <option key={file} value={file}>
+                    {file}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input 
+                type="text" 
+                className="form-input" 
+                value={fileName} 
+                onChange={e => setFileName(e.target.value)} 
+                placeholder="e.g. dataset_10MB_COMPLETED_20260720_1515.csv"
+                required 
+              />
+            )}
           </div>
 
           <button type="submit" className="btn btn-primary" style={{ alignSelf: 'flex-start' }} disabled={isRunning}>

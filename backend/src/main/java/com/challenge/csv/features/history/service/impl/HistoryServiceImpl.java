@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -27,6 +28,9 @@ public class HistoryServiceImpl implements HistoryService {
     public ExecutionHistoryDto recordExecution(ExecutionHistoryDto dto) {
         if (dto.getExecutedAt() == null) {
             dto.setExecutedAt(LocalDateTime.now());
+        }
+        if (dto.getId() == null || dto.getId().isBlank()) {
+            dto.setId(UUID.randomUUID().toString());
         }
         ExecutionHistory entity = mapToEntity(dto);
         ExecutionHistory saved = repository.save(entity);

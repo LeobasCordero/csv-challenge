@@ -168,7 +168,7 @@ public class DeduplicationServiceImpl implements DeduplicationService {
 
             if (historyService != null) {
                 ExecutionHistoryDto historyDto = new ExecutionHistoryDto(
-                        null,
+                        handle.getJobId(),
                         "DATASET_DEDUPLICATOR",
                         outputFileName,
                         (long) validRows.size(),

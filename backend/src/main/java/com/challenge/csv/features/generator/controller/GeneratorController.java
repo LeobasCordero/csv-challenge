@@ -6,6 +6,7 @@ import com.challenge.csv.features.generator.service.GeneratorService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * REST Controller for dataset generation operations.
@@ -47,5 +49,19 @@ public class GeneratorController {
     @GetMapping("/files")
     public ResponseEntity<List<String>> getAvailableFiles() {
         return ResponseEntity.ok(generatorService.getAvailableFiles());
+    }
+
+    /**
+     * Cleans up all generated CSV and TXT files from storage.
+     *
+     * @return summary with count of deleted files
+     */
+    @DeleteMapping("/files")
+    public ResponseEntity<Map<String, Object>> cleanStorageFiles() {
+        int deletedCount = generatorService.cleanStorageFiles();
+        return ResponseEntity.ok(Map.of(
+                "deletedCount", deletedCount,
+                "message", "Successfully deleted " + deletedCount + " dataset files."
+        ));
     }
 }

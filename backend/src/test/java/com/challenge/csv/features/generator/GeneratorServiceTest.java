@@ -71,4 +71,10 @@ class GeneratorServiceTest {
         java.util.List<String> files = generatorService.getAvailableFiles();
         assertNotNull(files);
     }
+
+    @Test
+    void shouldCleanStorageFiles() {
+        int deleted = generatorService.cleanStorageFiles();
+        assertTrue(deleted >= 0);
+    }
 }
