@@ -54,6 +54,27 @@ class OrchestratorControllerTest {
     }
 
     @Test
+    void testExecuteStrategyWithAliasPayload() throws Exception {
+        String jsonPayload = """
+                {
+                    "strategyName": "STRATEGY_1_PG_COPY",
+                    "targetFileName": "001_10MB_COMPLETED_20260720_1823.csv",
+                    "batchSize": 10000
+                }
+                """;
+        OrchestrationResponse response = new OrchestrationResponse("job-456", StrategyEnum.STRATEGY_1_PG_COPY, JobStatus.RUNNING, "Started", LocalDateTime.now());
+
+        Mockito.when(orchestratorService.executeStrategy(Mockito.any())).thenReturn(response);
+
+        mockMvc.perform(post("/api/v1/orchestrator/execute")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonPayload))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.jobId").value("job-456"))
+                .andExpect(jsonPath("$.strategy").value("STRATEGY_1_PG_COPY"));
+    }
+
+    @Test
     void testGetJobStatusFound() throws Exception {
         JobHandle handle = new JobHandle("job-123", "STRATEGY_EXECUTION", 100);
         Mockito.when(orchestratorService.getJobHandle("job-123")).thenReturn(Optional.of(handle));
