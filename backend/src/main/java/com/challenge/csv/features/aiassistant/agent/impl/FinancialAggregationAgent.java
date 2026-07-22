@@ -8,6 +8,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import dev.langchain4j.agent.tool.Tool;
+import dev.langchain4j.agent.tool.P;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -68,6 +70,50 @@ public class FinancialAggregationAgent implements AiAgent {
                 : List.of("What is the average balance for users in MX?", "What is the total balance of active users?", "How many users named Pedro have been processed?");
 
         return new DataAnalystResponseDto(ROLE, CATEGORY, numericResult, chosen, 0.98, suggestions, LocalDateTime.now());
+    }
+
+    @Tool("Calculates a financial metric (AVG for average or SUM for sum/total) of account balance (sueldo/saldo) from the CSV records database with optional filters.")
+    public Double calculateFinancialMetric(
+            @P("The aggregation metric type, either 'AVG' (average) or 'SUM' (sum/total)") String metricType,
+            @P("Optional name filter to search by first name or username") String name,
+            @P("Optional last name filter to search by father or mother last name") String lastName,
+            @P("Optional country code filter (e.g. MX, US, BR)") String country,
+            @P("Optional status filter (e.g. VALID, INVALID, PENDING)") String status
+    ) {
+        try {
+            boolean isSum = "SUM".equalsIgnoreCase(metricType);
+            StringBuilder sql = new StringBuilder(isSum ? "SELECT SUM(account_balance) FROM csv_records WHERE 1=1" : "SELECT AVG(account_balance) FROM csv_records WHERE 1=1");
+            List<Object> params = new ArrayList<>();
+
+            if (name != null && !name.isBlank()) {
+                String sanitized = sanitizeParam(name);
+                sql.append(" AND (LOWER(first_name) LIKE LOWER(?) OR LOWER(username) LIKE LOWER(?))");
+                params.add("%" + sanitized + "%");
+                params.add("%" + sanitized + "%");
+            }
+            if (lastName != null && !lastName.isBlank()) {
+                String sanitized = sanitizeParam(lastName);
+                sql.append(" AND (LOWER(father_last_name) LIKE LOWER(?) OR LOWER(mother_last_name) LIKE LOWER(?))");
+                params.add("%" + sanitized + "%");
+                params.add("%" + sanitized + "%");
+            }
+            if (country != null && !country.isBlank()) {
+                String sanitized = sanitizeParam(country);
+                sql.append(" AND LOWER(country_code) LIKE LOWER(?)");
+                params.add("%" + sanitized + "%");
+            }
+            if (status != null && !status.isBlank()) {
+                String sanitized = sanitizeParam(status);
+                sql.append(" AND LOWER(status) LIKE LOWER(?)");
+                params.add("%" + sanitized + "%");
+            }
+
+            Double val = jdbcTemplate.queryForObject(sql.toString(), Double.class, params.toArray());
+            return val != null ? val : 0.0;
+        } catch (Exception e) {
+            log.warn("Database financial aggregation tool query failed: {}", e.getMessage());
+            return 0.0;
+        }
     }
 
     private Double calculateFinancialMetric(boolean isSum, String prompt) {

@@ -162,4 +162,31 @@ class AiAssistantServiceTest {
         assertEquals("RECORD_FILTER", response.getQueryCategory());
         assertEquals(0.0, response.getNumericResult());
     }
+
+    @Test
+    void testAgentToolCallingDirectly() {
+        // Test DataSizeConversionAgent tools
+        DataSizeConversionAgent sizeAgent = new DataSizeConversionAgent();
+        assertEquals(582542L, sizeAgent.convertSizeToRecords(100.0, "MB"));
+        assertEquals(100.0, sizeAgent.convertRecordsToMb(582542.0), 0.1);
+
+        // Test FinancialAggregationAgent tools
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Double.class), Mockito.any(Object[].class)))
+                .thenReturn(15000.0);
+        FinancialAggregationAgent financialAgent = new FinancialAggregationAgent(jdbcTemplate);
+        Double result = financialAgent.calculateFinancialMetric("AVG", "John", "Doe", "US", "VALID");
+        assertEquals(15000.0, result);
+
+        // Test RecordFilterAgent tools
+        Mockito.when(jdbcTemplate.queryForObject(Mockito.anyString(), Mockito.eq(Long.class), Mockito.any(Object[].class)))
+                .thenReturn(100L);
+        RecordFilterAgent filterAgent = new RecordFilterAgent(jdbcTemplate);
+        long count = filterAgent.countFilteredRecords("John", "Doe", "US", "VALID");
+        assertEquals(100L, count);
+
+        // Test SystemMetricsAgent tools
+        SystemMetricsAgent metricsAgent = new SystemMetricsAgent(historyService);
+        assertEquals(0, metricsAgent.getHistoricalRunsCount());
+        assertEquals(5, metricsAgent.getActiveStrategiesCount());
+    }
 }

@@ -8,6 +8,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import dev.langchain4j.agent.tool.Tool;
+import dev.langchain4j.agent.tool.P;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -66,6 +68,48 @@ public class RecordFilterAgent implements AiAgent {
                 : List.of("How many users named Pedro with status VALID have been processed?", "What is the average balance for users in MX?", "How many records equal 100 MB?");
 
         return new DataAnalystResponseDto(ROLE, CATEGORY, numericResult, chosen, 0.98, suggestions, LocalDateTime.now());
+    }
+
+    @Tool("Counts the number of records in the database matching specified filter criteria.")
+    public long countFilteredRecords(
+            @P("Optional name filter to search by first name or username") String name,
+            @P("Optional last name filter to search by father or mother last name") String lastName,
+            @P("Optional country code filter (e.g. MX, US, BR)") String country,
+            @P("Optional status filter (e.g. VALID, INVALID, PENDING)") String status
+    ) {
+        try {
+            StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM csv_records WHERE 1=1");
+            List<Object> params = new ArrayList<>();
+
+            if (name != null && !name.isBlank()) {
+                String sanitized = sanitizeParam(name);
+                sql.append(" AND (LOWER(first_name) LIKE LOWER(?) OR LOWER(username) LIKE LOWER(?))");
+                params.add("%" + sanitized + "%");
+                params.add("%" + sanitized + "%");
+            }
+            if (lastName != null && !lastName.isBlank()) {
+                String sanitized = sanitizeParam(lastName);
+                sql.append(" AND (LOWER(father_last_name) LIKE LOWER(?) OR LOWER(mother_last_name) LIKE LOWER(?))");
+                params.add("%" + sanitized + "%");
+                params.add("%" + sanitized + "%");
+            }
+            if (country != null && !country.isBlank()) {
+                String sanitized = sanitizeParam(country);
+                sql.append(" AND LOWER(country_code) LIKE LOWER(?)");
+                params.add("%" + sanitized + "%");
+            }
+            if (status != null && !status.isBlank()) {
+                String sanitized = sanitizeParam(status);
+                sql.append(" AND LOWER(status) LIKE LOWER(?)");
+                params.add("%" + sanitized + "%");
+            }
+
+            Long count = jdbcTemplate.queryForObject(sql.toString(), Long.class, params.toArray());
+            return count != null ? count : 0L;
+        } catch (Exception e) {
+            log.warn("Database record count tool query failed: {}", e.getMessage());
+            return 0L;
+        }
     }
 
     private long executeFilteredRecordCount(String prompt) {

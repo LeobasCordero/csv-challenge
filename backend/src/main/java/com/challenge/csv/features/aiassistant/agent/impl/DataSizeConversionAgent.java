@@ -5,6 +5,8 @@ import com.challenge.csv.features.aiassistant.dto.DataAnalystResponseDto;
 import com.challenge.csv.features.aiassistant.model.LanguageEnum;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import dev.langchain4j.agent.tool.Tool;
+import dev.langchain4j.agent.tool.P;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -79,9 +81,12 @@ public class DataSizeConversionAgent implements AiAgent {
         return new DataAnalystResponseDto(ROLE, CATEGORY, numericResult, chosen, 0.98, suggestions, LocalDateTime.now());
     }
 
-    private long convertSizeToRecords(double amount, String unit) {
+    @Tool("Converts a file size (in GB, MB, or KB) to estimated record/row counts in the database CSV dataset.")
+    public long convertSizeToRecords(
+            @P("The numeric amount/size to convert") double amount,
+            @P("The size unit, must be one of: GB, MB, KB") String unit) {
         double bytes;
-        switch (unit) {
+        switch (unit.toUpperCase()) {
             case "GB":
                 bytes = amount * 1024.0 * 1024.0 * 1024.0;
                 break;
@@ -96,7 +101,9 @@ public class DataSizeConversionAgent implements AiAgent {
         return Math.round(bytes / 180.0);
     }
 
-    private double convertRecordsToMb(double records) {
+    @Tool("Converts a record/row count to estimated file size in Megabytes (MB) for the database CSV dataset.")
+    public double convertRecordsToMb(
+            @P("The number of records/rows to convert") double records) {
         double bytes = records * 180.0;
         return bytes / (1024.0 * 1024.0);
     }

@@ -7,6 +7,8 @@ import com.challenge.csv.features.history.dto.ExecutionHistoryDto;
 import com.challenge.csv.features.history.service.HistoryService;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import dev.langchain4j.agent.tool.Tool;
+import dev.langchain4j.agent.tool.P;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -36,6 +38,16 @@ public class SystemMetricsAgent implements AiAgent {
     @Override
     public String getCategoryName() {
         return CATEGORY;
+    }
+
+    @Tool("Returns the count of historical processing runs recorded in the system database.")
+    public int getHistoricalRunsCount() {
+        return historyService.getAllHistory().size();
+    }
+
+    @Tool("Returns the count of active processing strategies supported by the CSV ingestion engine.")
+    public int getActiveStrategiesCount() {
+        return 5;
     }
 
     @Override

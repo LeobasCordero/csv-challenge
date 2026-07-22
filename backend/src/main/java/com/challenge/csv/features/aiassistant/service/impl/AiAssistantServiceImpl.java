@@ -8,10 +8,13 @@ import com.challenge.csv.features.aiassistant.model.LanguageEnum;
 import com.challenge.csv.features.aiassistant.service.AiAssistantInterface;
 import com.challenge.csv.features.aiassistant.service.AiAssistantService;
 import com.challenge.csv.features.aiassistant.service.DpoLoggerService;
+import com.challenge.csv.features.aiassistant.config.LangchainAssistantContainer;
+import com.challenge.csv.features.aiassistant.dto.AiAgentOutput;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -24,10 +27,16 @@ public class AiAssistantServiceImpl implements AiAssistantService, AiAssistantIn
 
     private final List<AiAgent> agents;
     private final DpoLoggerService dpoLoggerService;
+    private final LangchainAssistantContainer langchainContainer;
 
     public AiAssistantServiceImpl(List<AiAgent> agents, DpoLoggerService dpoLoggerService) {
+        this(agents, dpoLoggerService, new LangchainAssistantContainer(null));
+    }
+
+    public AiAssistantServiceImpl(List<AiAgent> agents, DpoLoggerService dpoLoggerService, LangchainAssistantContainer langchainContainer) {
         this.agents = agents;
         this.dpoLoggerService = dpoLoggerService;
+        this.langchainContainer = langchainContainer;
     }
 
     @Override
@@ -50,6 +59,38 @@ public class AiAssistantServiceImpl implements AiAssistantService, AiAssistantIn
 
         String lowerPrompt = prompt.toLowerCase();
 
+        // 1. Try LangChain4j Gemini Tool Calling if active
+        if (langchainContainer.isActive()) {
+            log.info("Processing query via LangChain4j Gemini Agent: {}", prompt);
+            try {
+                AiAgentOutput output = langchainContainer.getAssistant().chat(prompt);
+
+                String answer = output.getAnswer();
+                String queryCategory = (output.getQueryCategory() != null) ? output.getQueryCategory() : "GENERAL";
+                Double numericResult = output.getNumericResult();
+                List<String> suggestions = output.getSuggestedQueries();
+
+                String rejected = isSpanish
+                        ? "El sistema procesa datos en la base de datos PostgreSQL."
+                        : "The processing system stores data in PostgreSQL database tables.";
+
+                dpoLoggerService.logDpoPair(prompt, answer, rejected);
+
+                return new AiQueryResponse(
+                        "Senior Data Analyst / Analista de Datos",
+                        queryCategory,
+                        numericResult,
+                        answer,
+                        0.98,
+                        suggestions,
+                        LocalDateTime.now()
+                );
+            } catch (Exception e) {
+                log.error("LangChain4j processing failed, falling back to legacy agents", e);
+            }
+        }
+
+        // 2. Fallback to Legacy Agents (Pattern Matching)
         AiAgent selectedAgent = agents.stream()
                 .filter(agent -> agent.supports(prompt, lowerPrompt))
                 .findFirst()

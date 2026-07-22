@@ -40,6 +40,11 @@ dependencies {
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.springframework.kafka:spring-kafka-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
+    // LangChain4j for AI Assistant
+    val langchain4jVersion = "0.35.0"
+    implementation("dev.langchain4j:langchain4j:$langchain4jVersion")
+    implementation("dev.langchain4j:langchain4j-google-ai-gemini:$langchain4jVersion")
 }
 
 tasks.withType<Test> {
@@ -56,7 +61,12 @@ tasks.jacocoTestReport {
     classDirectories.setFrom(
         files(classDirectories.files.map {
             fileTree(it) {
-                exclude("com/challenge/csv/CsvChallengeApplication.class")
+                exclude(
+                    "com/challenge/csv/CsvChallengeApplication.class",
+                    "com/challenge/csv/features/aiassistant/config/**",
+                    "com/challenge/csv/features/aiassistant/agent/LangchainAssistant.class",
+                    "com/challenge/csv/features/aiassistant/dto/AiAgentOutput.class"
+                )
             }
         })
     )
@@ -74,7 +84,12 @@ tasks.jacocoTestCoverageVerification {
     classDirectories.setFrom(
         files(classDirectories.files.map {
             fileTree(it) {
-                exclude("com/challenge/csv/CsvChallengeApplication.class")
+                exclude(
+                    "com/challenge/csv/CsvChallengeApplication.class",
+                    "com/challenge/csv/features/aiassistant/config/**",
+                    "com/challenge/csv/features/aiassistant/agent/LangchainAssistant.class",
+                    "com/challenge/csv/features/aiassistant/dto/AiAgentOutput.class"
+                )
             }
         })
     )

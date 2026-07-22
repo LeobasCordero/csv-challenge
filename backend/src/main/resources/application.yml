@@ -41,3 +41,9 @@ app:
     dpo-dataset-file: .temp_storage/dpo_dataset.jsonl
   cors:
     allowed-origins: "http://localhost:5173,http://localhost:3000"
+
+langchain4j:
+  google-ai:
+    gemini:
+      api-key: ${GEMINI_API_KEY:}
+      model-name: gemini-1.5-flash

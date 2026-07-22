@@ -191,6 +191,19 @@ npm run dev
 ```
 *Frontend UI runs on `http://localhost:5173`*
 
+### 5. AI Assistant & Gemini Tool Calling Setup (Optional)
+The AI Assistant includes support for **Tool Calling** using **LangChain4j** and **Google Gemini (gemini-1.5-flash)**.
+- To activate it, set the `GEMINI_API_KEY` environment variable on your system:
+  ```bash
+  # Windows PowerShell
+  $env:GEMINI_API_KEY="your-gemini-api-key-here"
+
+  # Linux/macOS
+  export GEMINI_API_KEY="your-gemini-api-key-here"
+  ```
+- Alternatively, you can specify `GEMINI_API_KEY` inside a Spring configuration properties file or environment.
+- **Fallback**: If `GEMINI_API_KEY` is not present, the system automatically falls back to deterministic rule-based (regex) agents, allowing the application to build and run completely offline without external credentials.
+
 ---
 
 # 🇪🇸 Documentación en Español
@@ -255,6 +268,22 @@ flowchart TD
 * **Categoría**: Técnica Alternativa
 * **Mecanismo**: Utiliza el motor vectorial de consultas C++ integrado de DuckDB mediante JDBC. Consulta archivos CSV/TXT directamente en memoria usando instrucciones vectoriales SIMD sin necesidad de ingesta previa a una base de datos SQL.
 * **Características Clave**: Ejecución vectorial SIMD, lectura de CSV sin copias adicionales, consultas analíticas de agregación ultra rápidas.
+
+---
+
+## 🤖 Configuración del Asistente de IA y Gemini Tool Calling (Opcional)
+
+El Asistente de IA cuenta con soporte para **Tool Calling** utilizando **LangChain4j** y el modelo **Google Gemini (gemini-1.5-flash)**.
+- Para habilitarlo, define la variable de entorno `GEMINI_API_KEY` en tu sistema:
+  ```bash
+  # Windows PowerShell
+  $env:GEMINI_API_KEY="tu-api-key-de-gemini-aqui"
+
+  # Linux/macOS
+  export GEMINI_API_KEY="tu-api-key-de-gemini-aqui"
+  ```
+- También puedes configurarla directamente en tu archivo de propiedades de Spring.
+- **Resiliencia (Fallback)**: Si no se detecta la clave de API, el backend utilizará automáticamente agentes basados en reglas (regex), lo que permite que el proyecto se compile y ejecute localmente o en pipelines de CI/CD sin configuraciones externas requeridas.
 
 ---
 
