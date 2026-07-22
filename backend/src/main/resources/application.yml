@@ -45,5 +45,5 @@ app:
 langchain4j:
   google-ai:
     gemini:
-      api-key: ${GEMINI_API_KEY:}
+      api-key: AIzaSyBDzvsYvRZMqu1VAD5SPxofxqrRrlNntd8
       model-name: gemini-1.5-flash

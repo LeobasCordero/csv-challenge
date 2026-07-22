@@ -49,10 +49,20 @@ export const ExecutionHistoryScreen: React.FC = () => {
     fetchHistory();
   }, [selectedStrategy]);
 
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const itemsPerPage = 20;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, selectedStrategy]);
+
   const filteredList = historyList.filter(item => 
     item.fileName.toLowerCase().includes(searchTerm.toLowerCase()) ||
     item.id.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const totalPages = Math.ceil(filteredList.length / itemsPerPage);
+  const paginatedList = filteredList.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const totalRuns = historyList.length;
   const totalRecordsProcessed = historyList.reduce((acc, curr) => acc + (curr.totalRecords || 0), 0);
@@ -141,14 +151,14 @@ export const ExecutionHistoryScreen: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {filteredList.length === 0 ? (
+              {paginatedList.length === 0 ? (
                 <tr>
                   <td colSpan={9} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
                     No execution history entries found.
                   </td>
                 </tr>
               ) : (
-                filteredList.map(item => (
+                paginatedList.map(item => (
                   <tr key={item.id}>
                     <td style={{ fontFamily: 'monospace', fontWeight: 600 }}>{item.id.substring(0, 8)}...</td>
                     <td style={{ fontWeight: 600 }}>{item.strategyName}</td>
@@ -173,6 +183,51 @@ export const ExecutionHistoryScreen: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Controls */}
+        {filteredList.length > 0 && (
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginTop: '1.5rem',
+            paddingTop: '1rem',
+            borderTop: '1px solid var(--border-color)',
+            flexWrap: 'wrap',
+            gap: '1rem'
+          }}>
+            <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+              Showing <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{Math.min(filteredList.length, (currentPage - 1) * itemsPerPage + 1)}</span> to{' '}
+              <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{Math.min(filteredList.length, currentPage * itemsPerPage)}</span> of{' '}
+              <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{filteredList.length}</span> entries
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <button
+                className="btn btn-outline"
+                style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+              >
+                Previous
+              </button>
+
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', padding: '0 0.5rem' }}>
+                Page <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{currentPage}</span> of{' '}
+                <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{totalPages || 1}</span>
+              </span>
+
+              <button
+                className="btn btn-outline"
+                style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}
+                disabled={currentPage === totalPages || totalPages === 0}
+                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

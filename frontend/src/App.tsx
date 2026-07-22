@@ -5,7 +5,7 @@ import { ToastContainer } from './features/common/ToastContainer';
 import { Sidebar, ScreenView } from './features/common/Sidebar';
 import { Header } from './features/common/Header';
 
-import { OrchestratorScreen } from './features/orchestrator/OrchestratorScreen';
+import { OrchestratorScreen, JobState } from './features/orchestrator/OrchestratorScreen';
 import { AlternativeTechniquesScreen } from './features/alternative/AlternativeTechniquesScreen';
 import { ExecutionHistoryScreen } from './features/history/ExecutionHistoryScreen';
 import { RedpandaMonitorScreen } from './features/redpanda/RedpandaMonitorScreen';
@@ -14,13 +14,26 @@ import { GeneratorDeduplicatorScreen } from './features/generator/GeneratorDedup
 import { AiAssistantScreen } from './features/aiassistant/AiAssistantScreen';
 import { DatabaseExplorerScreen } from './features/explorer/DatabaseExplorerScreen';
 import { ReadmeDocScreen } from './features/readme/ReadmeDocScreen';
+import { StrategyEnum, JobStatusEnum } from './enums/strategyEnum';
 
 export const App: React.FC = () => {
   const [currentView, setCurrentView] = useState<ScreenView>('orchestrator');
+  const [activeJob, setActiveJob] = useState<JobState>({
+    jobId: null,
+    strategy: StrategyEnum.STRATEGY_1_PG_COPY,
+    fileName: '',
+    status: JobStatusEnum.PENDING,
+    totalRecords: 0,
+    processedRecords: 0,
+    failedRecords: 0,
+    durationMs: 0,
+    rowsPerSec: 0,
+    mbPerSec: 0,
+  });
 
   const renderScreen = () => {
     switch (currentView) {
-      case 'orchestrator': return <OrchestratorScreen />;
+      case 'orchestrator': return <OrchestratorScreen activeJob={activeJob} setActiveJob={setActiveJob} />;
       case 'alternative': return <AlternativeTechniquesScreen />;
       case 'history': return <ExecutionHistoryScreen />;
       case 'redpanda': return <RedpandaMonitorScreen />;

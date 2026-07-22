@@ -56,4 +56,29 @@ class JobControlRegistryTest {
         assertTrue(jobRegistry.cancelJob("job-003"));
         assertEquals(JobStatus.CANCELLED, handle.getStatus());
     }
+
+    @Test
+    void shouldTrackCustomMetricsOnJobHandle() {
+        JobHandle handle = new JobHandle("job-004", "TEST_METRICS", 1000);
+        handle.setTotalItems(2000);
+        assertEquals(2000, handle.getTotalItems());
+
+        handle.incrementProcessed();
+        assertEquals(1, handle.getProcessedItems());
+
+        long duration = handle.getDurationMs();
+        assertTrue(duration >= 0);
+
+        long throughput = handle.getThroughputRowsPerSec();
+        double mbPerSec = handle.getThroughputMbPerSec();
+        assertTrue(throughput >= 0);
+        assertTrue(mbPerSec >= 0);
+
+        handle.setStatus(JobStatus.COMPLETED);
+        long endDuration = handle.getDurationMs();
+        try {
+            Thread.sleep(10);
+        } catch (InterruptedException ignored) {}
+        assertEquals(endDuration, handle.getDurationMs());
+    }
 }

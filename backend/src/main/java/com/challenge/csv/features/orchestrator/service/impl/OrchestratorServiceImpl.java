@@ -75,6 +75,21 @@ public class OrchestratorServiceImpl implements OrchestratorService {
                     Files.writeString(targetPath, "id,username,email\n1,test,test@example.com\n");
                 }
 
+                // Estimate or count total lines (excluding header)
+                long totalLines = 0;
+                long fileSize = Files.size(targetPath);
+                if (fileSize < 50_000_000) { // < 50MB
+                    try (java.io.BufferedReader reader = Files.newBufferedReader(targetPath, java.nio.charset.StandardCharsets.UTF_8)) {
+                        reader.readLine(); // skip header
+                        while (reader.readLine() != null) {
+                            totalLines++;
+                        }
+                    }
+                } else { // >= 50MB, estimate based on ~180 bytes/row
+                    totalLines = fileSize / 180;
+                }
+                handle.setTotalItems(totalLines);
+
                 processedCount = handler.execute(handle, targetPath.toString(), request.getBatchSize());
 
                 if (handle.isCancelled()) {

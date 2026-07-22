@@ -45,8 +45,15 @@ class OrchestratorServiceTest {
         assertEquals(StrategyEnum.STRATEGY_1_PG_COPY, response.getStrategy());
         assertEquals(JobStatus.RUNNING, response.getStatus());
 
-        Optional<JobHandle> handle = service.getJobHandle(response.getJobId());
-        assertTrue(handle.isPresent());
+        Optional<JobHandle> handleOpt = service.getJobHandle(response.getJobId());
+        assertTrue(handleOpt.isPresent());
+        JobHandle handle = handleOpt.get();
+
+        long limit = System.currentTimeMillis() + 2000;
+        while (handle.getStatus() == JobStatus.RUNNING && System.currentTimeMillis() < limit) {
+            Thread.sleep(50);
+        }
+        assertEquals(1, handle.getTotalItems());
     }
 
     @Test
@@ -109,5 +116,39 @@ class OrchestratorServiceTest {
 
         assertNotNull(response.getJobId());
         assertEquals(strategy, response.getStrategy());
+    }
+
+    @Test
+    void testExecuteStrategyLargeFileEstimate(@TempDir Path tempDir) throws Exception {
+        StrategyHandler handler = Mockito.mock(StrategyHandler.class);
+        Mockito.when(handler.supports(StrategyEnum.STRATEGY_1_PG_COPY)).thenReturn(true);
+        Mockito.when(handler.execute(Mockito.any(), Mockito.anyString(), Mockito.anyInt())).thenReturn(1000L);
+
+        JobRegistry jobRegistry = new JobRegistry();
+        HistoryService historyService = Mockito.mock(HistoryService.class);
+        StorageProperties properties = new StorageProperties();
+        properties.setTempDir(tempDir.toString());
+
+        OrchestratorServiceImpl service = new OrchestratorServiceImpl(
+                List.of(handler), jobRegistry, historyService, properties
+        );
+
+        java.io.File largeFile = tempDir.resolve("large_dataset.csv").toFile();
+        try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(largeFile, "rw")) {
+            raf.setLength(54_000_000L); // 54MB
+        }
+
+        OrchestrationRequest request = new OrchestrationRequest("large_dataset.csv", StrategyEnum.STRATEGY_1_PG_COPY, 1000);
+        OrchestrationResponse response = service.executeStrategy(request);
+
+        Optional<JobHandle> handleOpt = service.getJobHandle(response.getJobId());
+        assertTrue(handleOpt.isPresent());
+        JobHandle handle = handleOpt.get();
+
+        long limit = System.currentTimeMillis() + 2000;
+        while (handle.getStatus() == JobStatus.RUNNING && System.currentTimeMillis() < limit) {
+            Thread.sleep(50);
+        }
+        assertEquals(300000L, handle.getTotalItems());
     }
 }

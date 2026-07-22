@@ -5,7 +5,7 @@ import { ERROR_MESSAGES } from '../../constants/errorConstants';
 import { useToast } from '../common/ToastContext';
 import { Play, Pause, RotateCcw, OctagonX, Zap, Gauge, RefreshCw } from 'lucide-react';
 
-interface JobState {
+export interface JobState {
   jobId: string | null;
   strategy: StrategyEnum;
   fileName: string;
@@ -18,26 +18,18 @@ interface JobState {
   mbPerSec: number;
 }
 
-export const OrchestratorScreen: React.FC = () => {
+interface OrchestratorScreenProps {
+  activeJob: JobState;
+  setActiveJob: React.Dispatch<React.SetStateAction<JobState>>;
+}
+
+export const OrchestratorScreen: React.FC<OrchestratorScreenProps> = ({ activeJob, setActiveJob }) => {
   const { addToast } = useToast();
   const [strategy, setStrategy] = useState<StrategyEnum>(StrategyEnum.STRATEGY_1_PG_COPY);
   const [fileName, setFileName] = useState<string>('');
   const [availableFiles, setAvailableFiles] = useState<string[]>([]);
   const [batchSize, setBatchSize] = useState<number>(10000);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-
-  const [activeJob, setActiveJob] = useState<JobState>({
-    jobId: null,
-    strategy: StrategyEnum.STRATEGY_1_PG_COPY,
-    fileName: '',
-    status: JobStatusEnum.PENDING,
-    totalRecords: 0,
-    processedRecords: 0,
-    failedRecords: 0,
-    durationMs: 0,
-    rowsPerSec: 0,
-    mbPerSec: 0,
-  });
 
   const loadAvailableFiles = async () => {
     try {
@@ -64,7 +56,7 @@ export const OrchestratorScreen: React.FC = () => {
       return;
     }
 
-    const interval = setInterval(async () => {
+    const pollStatus = async () => {
       try {
         const res = await fetch(`${API_BASE_URL}/orchestrator/status/${activeJob.jobId}`);
         if (res.ok) {
@@ -72,24 +64,29 @@ export const OrchestratorScreen: React.FC = () => {
           setActiveJob(prev => ({
             ...prev,
             status: data.status as JobStatusEnum,
-            processedRecords: data.processedRecords || prev.processedRecords,
-            failedRecords: data.failedRecords || prev.failedRecords,
-            durationMs: data.durationMs || prev.durationMs,
-            rowsPerSec: data.throughputRowsPerSec || prev.rowsPerSec,
-            mbPerSec: data.throughputMbPerSec || prev.mbPerSec,
+            processedRecords: data.processedItems !== undefined ? data.processedItems : (data.processedRecords || prev.processedRecords),
+            totalRecords: (data.totalItems !== undefined && data.totalItems > 0) ? data.totalItems : (data.totalRecords || prev.totalRecords),
+            durationMs: data.durationMs !== undefined ? data.durationMs : prev.durationMs,
+            rowsPerSec: data.throughputRowsPerSec !== undefined ? data.throughputRowsPerSec : prev.rowsPerSec,
+            mbPerSec: data.throughputMbPerSec !== undefined ? data.throughputMbPerSec : prev.mbPerSec,
           }));
 
           if (data.status === JobStatusEnum.COMPLETED) {
-            addToast('success', 'Job Completed', `Strategy ${data.strategyName || ''} finished successfully!`);
+            addToast('success', 'Job Completed', `Strategy finished successfully!`);
           }
         }
       } catch (err) {
         // Suppress poll errors
       }
-    }, 1500);
+    };
+
+    // Run poll immediately on mount/return to screen
+    pollStatus();
+
+    const interval = setInterval(pollStatus, 1500);
 
     return () => clearInterval(interval);
-  }, [activeJob.jobId, activeJob.status, addToast]);
+  }, [activeJob.jobId, activeJob.status, addToast, setActiveJob]);
 
   const handleExecute = async (e: React.FormEvent) => {
     e.preventDefault();

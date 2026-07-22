@@ -18,6 +18,7 @@ public class JobHandle {
     private final AtomicLong processedItems;
     private final AtomicLong totalItems;
     private final long startTimeMillis;
+    private final AtomicLong endTimeMillis = new AtomicLong(0);
 
     /**
      * Initializes a new job handle.
@@ -55,6 +56,11 @@ public class JobHandle {
 
     public void setStatus(JobStatus newStatus) {
         this.status.set(newStatus);
+        if (newStatus == JobStatus.COMPLETED || newStatus == JobStatus.FAILED || newStatus == JobStatus.CANCELLED) {
+            if (this.endTimeMillis.get() == 0) {
+                this.endTimeMillis.set(System.currentTimeMillis());
+            }
+        }
     }
 
     public boolean isPaused() {
@@ -106,7 +112,31 @@ public class JobHandle {
         return totalItems.get();
     }
 
+    public void setTotalItems(long totalItems) {
+        this.totalItems.set(totalItems);
+    }
+
     public long getStartTimeMillis() {
         return startTimeMillis;
+    }
+
+    public long getDurationMs() {
+        long end = endTimeMillis.get();
+        if (end == 0) {
+            return System.currentTimeMillis() - startTimeMillis;
+        }
+        return end - startTimeMillis;
+    }
+
+    public long getThroughputRowsPerSec() {
+        long duration = getDurationMs();
+        if (duration <= 0) return 0;
+        return Math.round((double) getProcessedItems() / duration * 1000);
+    }
+
+    public double getThroughputMbPerSec() {
+        long rowsPerSec = getThroughputRowsPerSec();
+        // 180 bytes per row average
+        return (double) (rowsPerSec * 180) / (1024 * 1024);
     }
 }
