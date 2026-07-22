@@ -53,3 +53,7 @@ pnpm-debug.log*
 # IDE files
 .idea/
 .vscode/
+
+# Sensitive config files
+.env
+local.properties
