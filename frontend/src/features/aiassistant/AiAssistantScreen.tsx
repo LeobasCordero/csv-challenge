@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { API_BASE_URL } from '../../constants/appConstants';
 import { ERROR_MESSAGES } from '../../constants/errorConstants';
 import { useToast } from '../common/ToastContext';
@@ -20,6 +20,8 @@ export const AiAssistantScreen: React.FC = () => {
   const [prompt, setPrompt] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
+  const chatContainerRef = useRef<HTMLDivElement>(null);
+
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
@@ -32,6 +34,12 @@ export const AiAssistantScreen: React.FC = () => {
         : ['¿Cuántos registros equivalen a 100 MB?', '¿Cuál es el saldo promedio de cuenta?', '¿Qué estrategia de procesamiento es más rápida?'],
     },
   ]);
+
+  useEffect(() => {
+    if (chatContainerRef.current) {
+      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+    }
+  }, [messages, isLoading]);
 
   const handleSendQuery = async (queryText?: string) => {
     const textToSend = queryText || prompt;
@@ -109,6 +117,7 @@ export const AiAssistantScreen: React.FC = () => {
 
       {/* Chat Messages Box */}
       <div 
+        ref={chatContainerRef}
         className="card"
         style={{ 
           minHeight: '450px', 

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.jdbc.core.JdbcTemplate;
+import com.challenge.csv.features.aiassistant.dto.DataAnalystResponseDto;
 
 import java.util.Collections;
 import java.util.List;
@@ -184,9 +185,46 @@ class AiAssistantServiceTest {
         long count = filterAgent.countFilteredRecords("John", "Doe", "US", "VALID");
         assertEquals(100L, count);
 
-        // Test SystemMetricsAgent tools
+        // Test SystemMetricsAgent tools and process paths
         SystemMetricsAgent metricsAgent = new SystemMetricsAgent(historyService);
         assertEquals(0, metricsAgent.getHistoricalRunsCount());
         assertEquals(5, metricsAgent.getActiveStrategiesCount());
+
+        JdbcTemplate mockJdbc = Mockito.mock(JdbcTemplate.class);
+        com.challenge.csv.features.generator.service.GeneratorService mockGenerator = Mockito.mock(com.challenge.csv.features.generator.service.GeneratorService.class);
+        Mockito.when(mockJdbc.queryForObject(Mockito.eq("SELECT COUNT(*) FROM csv_records"), Mockito.eq(Long.class)))
+                .thenReturn(150L);
+        Mockito.when(mockGenerator.getAvailableFiles())
+                .thenReturn(List.of("dataset_10MB_COMPLETED.csv", "dataset_50MB_COMPLETED.csv", "dataset_10MB_CANCELLED.csv"));
+
+        SystemMetricsAgent fullMetricsAgent = new SystemMetricsAgent(historyService, mockJdbc, mockGenerator);
+
+        // 1. Tool testing
+        assertEquals(150L, fullMetricsAgent.getDatabaseRecordCount());
+        assertEquals(2, fullMetricsAgent.getFilesCountBySize("10MB"));
+        assertEquals(0, metricsAgent.getDatabaseRecordCount());
+        assertEquals(0, metricsAgent.getFilesCountBySize("10MB"));
+
+        // 2. Process path testing (Legacy pattern-matching)
+        // Database info query
+        DataAnalystResponseDto resDbEs = fullMetricsAgent.process("¿Hay información disponible en la base de datos?", LanguageEnum.ES, true);
+        assertTrue(resDbEs.getAnswer().contains("Sí, hay información disponible"));
+        assertTrue(resDbEs.getAnswer().contains("150"));
+
+        DataAnalystResponseDto resDbEn = fullMetricsAgent.process("is there database information available?", LanguageEnum.EN, false);
+        assertTrue(resDbEn.getAnswer().contains("Yes, there is information available"));
+
+        // Empty database info query
+        Mockito.when(mockJdbc.queryForObject(Mockito.eq("SELECT COUNT(*) FROM csv_records"), Mockito.eq(Long.class)))
+                .thenReturn(0L);
+        DataAnalystResponseDto resDbEsEmpty = fullMetricsAgent.process("¿Hay información disponible en la base de datos?", LanguageEnum.ES, true);
+        assertTrue(resDbEsEmpty.getAnswer().contains("No, actualmente no hay información"));
+
+        // File count query
+        DataAnalystResponseDto resFilesEs = fullMetricsAgent.process("¿cuántos archivos de 10mb tenemos?", LanguageEnum.ES, true);
+        assertTrue(resFilesEs.getAnswer().contains("tenemos 2 archivos de 10MB"));
+
+        DataAnalystResponseDto resFilesEn = fullMetricsAgent.process("how many 10mb files do we have?", LanguageEnum.EN, false);
+        assertTrue(resFilesEn.getAnswer().contains("We currently have 2 files of 10MB"));
     }
 }

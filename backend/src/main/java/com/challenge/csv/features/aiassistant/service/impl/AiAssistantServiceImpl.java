@@ -12,6 +12,7 @@ import com.challenge.csv.features.aiassistant.config.LangchainAssistantContainer
 import com.challenge.csv.features.aiassistant.dto.AiAgentOutput;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -33,6 +34,7 @@ public class AiAssistantServiceImpl implements AiAssistantService, AiAssistantIn
         this(agents, dpoLoggerService, new LangchainAssistantContainer(null));
     }
 
+    @Autowired
     public AiAssistantServiceImpl(List<AiAgent> agents, DpoLoggerService dpoLoggerService, LangchainAssistantContainer langchainContainer) {
         this.agents = agents;
         this.dpoLoggerService = dpoLoggerService;
